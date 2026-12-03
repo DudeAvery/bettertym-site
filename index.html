@@ -183,18 +183,19 @@ p{margin:0}
 .demo-bar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#11151F;color:#fff;font-size:.75rem;font-family:ui-monospace,Menlo,Consolas,monospace}
 .demo-bar i{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block}
 .demo-bar span{margin-left:8px;color:#C9CED9}
-.pane{position:absolute;inset:32px 0 0 0;overflow:hidden}
+.pane{position:absolute;inset:32px 0 38px 0;overflow:hidden}
+.demo-foot{position:absolute;left:0;right:0;bottom:0;height:38px;background:#11151F;display:flex;justify-content:space-between;align-items:center;padding:0 10px;z-index:3;pointer-events:none}
 .scale{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 .before{background:#bdbdbd}
 .after{background:#fff;clip-path:inset(0 0 0 var(--pos,50%));transition:clip-path .08s linear}
 @media (max-width:560px){.demo-frame{aspect-ratio:4/5}}
-.tag{position:absolute;bottom:10px;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.25em .6em;border-radius:4px;z-index:3;pointer-events:none}
-.tag.b{left:10px;background:#000;color:#fff}
-.tag.a{right:10px;background:var(--cobalt);color:var(--on-cobalt)}
-.handle{position:absolute;top:32px;bottom:0;left:var(--pos,50%);width:0;z-index:4;pointer-events:none}
+.tag{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.25em .6em;border-radius:4px;z-index:3;pointer-events:none}
+.tag.b{background:#3A3F4B;color:#fff}
+.tag.a{background:#1F44D1;color:#fff}
+.handle{position:absolute;top:32px;bottom:38px;left:var(--pos,50%);width:0;z-index:4;pointer-events:none}
 .handle::before{content:"";position:absolute;top:0;bottom:0;left:-1.5px;width:3px;background:var(--marker)}
 .handle span{position:absolute;top:50%;left:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:var(--marker);color:var(--marker-ink);display:grid;place-items:center;font-weight:700;box-shadow:0 6px 16px -6px rgba(0,0,0,.5)}
-.demo input[type=range]{position:absolute;inset:32px 0 0 0;width:100%;height:calc(100% - 32px);opacity:0;cursor:ew-resize;margin:0;z-index:5}
+.demo input[type=range]{position:absolute;inset:32px 0 38px 0;width:100%;height:calc(100% - 70px);opacity:0;cursor:ew-resize;margin:0;z-index:5}
 .demo input[type=range]:focus-visible + .handle span{outline:3px solid var(--cobalt);outline-offset:3px}
 .demo-cap{margin-top:16px;font-weight:700;display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
 .demo-cap .note{font-weight:400}
@@ -599,8 +600,7 @@ textarea{min-height:140px;resize:vertical}
   <footer class="bk-foot bk-w"><b>Main St. Bakery</b><span>(555) 010-0187 · Order online anytime</span></footer>
 </div>
 </div></div>
-          <span class="tag b" aria-hidden="true">Yo momma's</span>
-          <span class="tag a" aria-hidden="true">Better Tym</span>
+          <div class="demo-foot" aria-hidden="true"><span class="tag b">← Yo momma's site</span><span class="tag a">Better Tym site →</span></div>
           <input type="range" id="demo-range" min="0" max="100" value="50" aria-label="Compare an old website with a Better Tym website. Slide to reveal more of either.">
           <div class="handle" aria-hidden="true"><span>⇆</span></div>
         </div>
