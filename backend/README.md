@@ -1,0 +1,37 @@
+# Better Tym Portal backend
+
+Everything here runs on Supabase (project `better-tym-portal`, id `zrwveutuuikapjspmpoq`).
+This folder is the saved copy, so the backend can be rebuilt or reviewed from GitHub.
+It is not part of the website: `build.py` never copies it into `dist/`.
+
+## Functions (Supabase Edge Functions, all with "Verify JWT" off; each checks access itself)
+
+| Function | What it does | Secrets it reads |
+|---|---|---|
+| `form` | Every client site's contact form posts here. Spam checks (hidden field, optional Turnstile, 30-per-10-minutes flood limit), saves the lead and contact, emails the client. | `RESEND_API_KEY`, optional `TURNSTILE_SECRET_KEY`, `ALERT_FROM_ADDRESS` |
+| `login` | Emails an invited person a sign-in code and one-tap link. Uninvited addresses get the same answer and no email. 5 codes per address per hour. | `RESEND_API_KEY`, optional `LOGIN_FROM_ADDRESS`, `PORTAL_URL` |
+| `content` | Loads a site's editable content for the portal, checks edits against `content/fields.yml`, publishes them to GitHub as one commit, lists and restores past versions. | `GITHUB_TOKEN` (fine-grained, Contents read and write on the site's repo) |
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase automatically.
+
+Deploy with the Supabase CLI:
+
+```
+supabase functions deploy form --no-verify-jwt --project-ref zrwveutuuikapjspmpoq
+supabase functions deploy login --no-verify-jwt --project-ref zrwveutuuikapjspmpoq
+supabase functions deploy content --no-verify-jwt --project-ref zrwveutuuikapjspmpoq
+```
+
+## Database (`migrations/`, applied in file-name order)
+
+- `portal_core`: sites, staff, site members, contacts, leads, contact notes, publishes, requests. Row-level rules so a client only ever sees their own site. Only the `form` function can save leads.
+- `portal_access`: invites, sign-in rate limit, the functions the `login` service uses, and `my_sites` / `my_access` for the portal.
+- `admin_overview`: the Better Tym admin screen's per-site counts.
+
+## Adding a client site
+
+1. Insert a row in `sites` (slug, name, domain, allowed_origins, notify_email, repo, branch, live_url, plan, edits_per_month).
+2. Give the site's repo a `content/*.yml`, `content/fields.yml` and template, like this repo's `source` branch.
+3. Point its form at `https://zrwveutuuikapjspmpoq.supabase.co/functions/v1/form` with `site=<slug>`.
+4. Make sure `GITHUB_TOKEN` can write to that repo.
+5. Invite the client from the portal's Admin screen.
