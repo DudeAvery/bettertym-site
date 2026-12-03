@@ -1,0 +1,152 @@
+# What the Better Tym Portal lets people change on this site, and the limits on each.
+# Anything not listed here can only be changed by Better Tym.
+#
+#   path      where the words live in content/home.yml (numbers pick an item in a list)
+#   type      text (one line), long (a paragraph), email, list (several lines),
+#             items (a list of cards or rows), image (a photo slot)
+#   max       most characters allowed, set so the words still fit the design on a phone
+#   pattern   a format the words must match, explained by pattern_help
+#   min_items / max_items   how many entries a list may have; fixed: true means no adding or removing
+#   links     true if [words](https://link) become links
+
+site: bettertym
+preview_base: https://bettertym.com/
+
+sections:
+  - id: top
+    title: Top of the page
+    fields:
+      - { path: hero.headline, label: Small headline above the joke, help: Search engines read this line first, max: 70 }
+      - path: hero.rotator
+        label: Rotating jokes
+        help: "Each one finishes the line “Better than yo momma's…”, with a line underneath."
+        type: items
+        min_items: 3
+        max_items: 8
+        item:
+          - { key: word, label: Finishes the joke, max: 22 }
+          - { key: sub, label: Line underneath, max: 70 }
+      - { path: hero.intro, label: Intro paragraph, type: long, max: 280 }
+      - { path: hero.button, label: Main button, max: 26 }
+      - { path: hero.button2, label: Second button, max: 18 }
+      - { path: hero.note, label: Small print under the buttons, max: 100 }
+
+  - id: who
+    title: Who it's for
+    fields:
+      - { path: who.title, label: Heading, max: 60 }
+      - { path: who.intro, label: Intro, type: long, max: 180 }
+      - path: who.cards
+        label: Cards
+        type: items
+        fixed: true
+        item:
+          - { key: title, label: Card heading, max: 36 }
+          - { key: text, label: Card text, type: long, max: 130 }
+      - { path: who.cards.1.flag, label: Badge on the second card, max: 26 }
+      - { path: who.location, label: Where you work, type: long, max: 150 }
+
+  - id: teardown
+    title: Free teardown
+    fields:
+      - { path: teardown.title, label: Heading, max: 50 }
+      - { path: teardown.intro, label: Intro, type: long, max: 200 }
+      - { path: teardown.button, label: Button, max: 20 }
+      - { path: teardown.sample_site, label: "Sample report: top line", max: 60 }
+      - path: teardown.sample
+        label: Sample fixes
+        type: items
+        fixed: true
+        item:
+          - { key: device, label: Device, max: 18 }
+          - { key: problem, label: Problem, max: 40 }
+          - { key: why, label: Why it matters, type: long, max: 100 }
+      - { path: teardown.footnote, label: Line under the sample, max: 40 }
+
+  - id: pricing
+    title: Prices
+    fields:
+      - { path: pricing.title, label: Heading, max: 50 }
+      - { path: pricing.intro, label: Intro, type: long, max: 150 }
+      - { path: pricing.allinone.flag, label: All-in-one badge, max: 24 }
+      - { path: pricing.allinone.name, label: All-in-one name, max: 20 }
+      - { path: pricing.allinone.price, label: All-in-one price, max: 10, pattern: '^\$[0-9][0-9,]*$', pattern_help: "Write prices like $1,800" }
+      - { path: pricing.allinone.terms, label: All-in-one terms, max: 80 }
+      - { path: pricing.allinone.includes, label: All-in-one includes, type: list, min_items: 2, max_items: 7, max: 80 }
+      - { path: pricing.allinone.button, label: All-in-one button, max: 30 }
+      - { path: pricing.website.name, label: Website name, max: 20 }
+      - { path: pricing.website.price, label: Website price, max: 10, pattern: '^\$[0-9][0-9,]*$', pattern_help: "Write prices like $1,500" }
+      - { path: pricing.website.terms, label: Website terms, max: 60 }
+      - { path: pricing.website.includes, label: Website includes, type: list, min_items: 2, max_items: 7, max: 80 }
+      - { path: pricing.website.note, label: Website small print, type: long, max: 110 }
+      - { path: pricing.custom.name, label: Custom name, max: 20 }
+      - { path: pricing.custom.price, label: Custom price line, max: 14 }
+      - { path: pricing.custom.text, label: Custom text, type: long, max: 240 }
+      - { path: pricing.custom.button, label: Custom button, max: 30 }
+      - { path: pricing.plans.title, label: Monthly plans heading, max: 30 }
+      - { path: pricing.plans.text, label: Monthly plans text, type: long, max: 220 }
+      - path: pricing.plans.rows
+        label: Monthly plans table
+        type: items
+        fixed: true
+        item:
+          - { key: name, label: Plan, max: 12 }
+          - { key: website, label: Website price, max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $49 }
+          - { key: allinone, label: All-in-one price, max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $79 }
+          - { key: edits, label: Edits a month, max: 6 }
+      - { path: pricing.plans.note, label: Monthly plans small print, type: long, max: 180 }
+      - { path: pricing.extras.title, label: Extras heading, max: 24 }
+      - { path: pricing.extras.text, label: Extras text, type: long, max: 220 }
+
+  - id: how
+    title: How it works
+    fields:
+      - { path: how.title, label: Heading, max: 30 }
+      - { path: how.intro, label: Intro, max: 70 }
+      - path: how.steps
+        label: Steps
+        type: items
+        min_items: 3
+        max_items: 6
+        item:
+          - { key: title, label: Step name, max: 30 }
+          - { key: text, label: Step text, type: long, max: 110 }
+      - { path: how.needs.title, label: "What we need: heading", max: 40 }
+      - { path: how.needs.checklist, label: "What we need: list", type: list, min_items: 1, max_items: 6, max: 80 }
+      - { path: how.needs.note, label: "What we need: small print", max: 80 }
+
+  - id: faq
+    title: Questions
+    fields:
+      - { path: faq.title, label: Heading, max: 40 }
+      - path: faq.questions
+        label: Questions and answers
+        help: "The first one starts open. Links work like [this](https://example.com)."
+        type: items
+        min_items: 1
+        max_items: 15
+        item:
+          - { key: q, label: Question, max: 80 }
+          - { key: a, label: Answer, type: long, max: 400, links: true }
+
+  - id: contact
+    title: Contact
+    fields:
+      - { path: contact.title, label: Heading, max: 50 }
+      - { path: contact.intro, label: Intro, type: long, max: 140 }
+      - { path: contact.email_prompt, label: Line above your email, max: 30 }
+      - { path: site.email, label: Email shown on the site, type: email, max: 80 }
+      - { path: footer.line, label: Footer line, max: 90 }
+
+  - id: sharing
+    title: Search and sharing
+    fields:
+      - { path: seo.title, label: Page title in search results, max: 70 }
+      - { path: seo.description, label: Description in search results, type: long, max: 160 }
+      - { path: seo.share_title, label: Title when the link is shared, max: 70 }
+      - { path: seo.share_description, label: Description when the link is shared, type: long, max: 160 }
+      - path: images.share
+        label: Picture when the link is shared
+        type: image
+        image: { file: static/og.png, width: 1200, height: 630, format: png }
+      - { path: seo.share_image_alt, label: Description of that picture, type: long, max: 140 }

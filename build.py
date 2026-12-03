@@ -5,6 +5,7 @@
     templates/home.html  the homepage design, with a slot for each of those words
     demo/                the Main St. Bakery demo shown on the homepage
     static/              files copied as they are: images, icons, robots.txt, sitemap.xml
+    portal/              the Better Tym Portal app, served at /portal/
 
 Run:
     pip install -r requirements.txt
@@ -219,6 +220,11 @@ def main():
     write("index.html", add_demo(render_home()))
     for rel, text in demo_pages().items():
         write(rel, text)
+    portal = os.path.join(ROOT, "portal")
+    if os.path.isdir(portal):
+        shutil.copytree(portal, os.path.join(DIST, "portal"))
+    # Lets the portal see when a publish has gone live
+    write("version.json", json.dumps({"commit": os.environ.get("GITHUB_SHA", "local")}) + "\n")
     print("Built bettertym.com into dist/")
 
 

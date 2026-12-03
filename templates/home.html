@@ -455,7 +455,8 @@ textarea{min-height:140px;resize:vertical}
 
   <div class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      {% for _ in [1, 2] %}{% for r in hero.rotator %}<span>Better than yo momma's {{ r.word | nodot | t }}</span>{% endfor %}{% endfor +%}
+      {% for _ in [1, 2] %}{% for r in hero.rotator %}<span>Better than yo momma's {{ r.word | nodot | t }}</span>{% endfor %}{% endfor %}
+
     </div>
   </div>
 
