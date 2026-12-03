@@ -406,6 +406,11 @@ textarea{min-height:140px;resize:vertical}
 .bk-hours dd{margin:0}
 .bk-map{border-radius:18px;overflow:hidden;border:1.5px solid var(--line);background:#EFE6D6}
 .bk-map svg{display:block;width:100%;height:auto}
+.bk-gmap{background:#fff}
+.bk-gmap iframe{display:block;width:100%;aspect-ratio:5/3;border:0}
+.bk-mapbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;font-size:13px;color:var(--muted)}
+.bk .bk-near{font:inherit;font-weight:700;font-size:13px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+.bk .bk-near:disabled{opacity:.6;cursor:progress}
 .bk-foot{background:var(--char);color:var(--cream);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:26px;padding-bottom:26px;font-size:14px}
 .bk-foot b{font-family:"Fraunces",Georgia,serif;font-size:18px}
 
@@ -570,7 +575,7 @@ textarea{min-height:140px;resize:vertical}
   <section class="bk-visit bk-w">
     <div>
       <h2 class="bk-h2">Come say hi.</h2>
-      <p class="t">123 Main Street, Anytown, Ohio. Free parking out back.</p>
+      <p class="t">Right downtown. Free parking out back.</p>
       <dl class="bk-hours"><dt>Tue to Fri</dt><dd>6 AM to 6 PM</dd><dt>Saturday</dt><dd>7 AM to 3 PM</dd><dt>Sun and Mon</dt><dd>Closed, we're sleeping</dd></dl>
       <a class="bk-btn ghost" href="#bk">Get directions</a>
     </div>
