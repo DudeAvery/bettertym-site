@@ -169,6 +169,8 @@ p{margin:0}
 .hero h1.eyebrow{font-family:var(--body);font-weight:700;font-size:.8rem;line-height:1.4;letter-spacing:.08em;margin:0 0 14px}
 .hero .display{font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:.01em;line-height:1.02;font-size:clamp(2.75rem,7vw,5rem);margin:0;text-wrap:balance}
 .hero .display .sticker{animation:slap .7s var(--ease) .15s both}
+/* Sticker is rotated: its corners spill ~0.1em past its line, so give it room above and below */
+.hero .display .sticker{margin:.1em 0 .2em}
 @keyframes slap{0%{transform:rotate(-14deg) scale(1.5);opacity:0}60%{transform:rotate(1deg) scale(.96);opacity:1}100%{transform:rotate(-2deg) scale(1)}}
 .rotator{display:grid;color:var(--cobalt)}
 .rotator span{grid-area:1/1;align-self:start;opacity:0;transform:translateY(.45em) rotateX(-70deg);transform-origin:50% 100%;transition:opacity .45s var(--ease),transform .45s var(--ease)}
