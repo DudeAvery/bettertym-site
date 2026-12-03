@@ -1,0 +1,157 @@
+# Words on the bettertym.com homepage.
+# Edit them here or in the Better Tym Portal. The build turns this file into the page;
+# the design lives in templates/home.html and stays the same.
+# Links inside FAQ answers are written [like this](https://example.com).
+
+site:
+  email: dude@bettertym.com
+seo:
+  title: Better Tym | Web Design, Development & Management in Northeast Ohio
+  description: Custom websites for businesses and nonprofits in Stark County and Northeast Ohio. Website or all-in-one with domain and email management. Free site teardown.
+  share_title: Better Tym | Better than yo momma's website
+  share_description: Custom websites for businesses and nonprofits in Northeast Ohio. Big-agency polish without the big-agency price.
+  share_image_alt: Better than yo momma's website. Better Tym, web design, development and management in Northeast Ohio.
+hero:
+  headline: Web design, development & management in Northeast Ohio
+  rotator:
+  - word: website.
+    sub: Custom-built for your business. Not a template.
+  - word: web guy.
+    sub: One person to call for your site, domain and email.
+  - word: contact form.
+    sub: Messages that actually reach your inbox.
+  - word: email management.
+    sub: A real you@yourbusiness.com, set up and looked after.
+  - word: password sticky note.
+    sub: Updates, backups and security, handled.
+  intro: Better Tym designs, builds and manages custom websites for businesses and nonprofits of any size, from Stark County, Ohio and beyond. We can also look after your domain, hosting and business email, at the providers’ own prices.
+  button: Get a free teardown
+  button2: See prices
+  note: The teardown covers your site on desktop and mobile. One page, and free.
+who:
+  title: Any size. Any industry. Zero experience needed.
+  intro: 'From a one-person shop to a company with a few hundred people: if nobody on your team owns the website, we''re built for you.'
+  cards:
+  - title: Businesses
+    text: Customers search before they call. Your site should look as good as the work you actually do.
+  - title: Nonprofits and community groups
+    text: Donors, members and volunteers look you up before they show up. Give them a site that earns their trust.
+    flag: 15% off for nonprofits
+  - title: Shops, trades and services
+    text: Your Facebook page has been doing all the work. Give it a day off.
+  location: Based in NE Ohio, supporting businesses in Canton, Massillon, North Canton and Akron. We work with clients anywhere.
+teardown:
+  title: Free teardown. Zero feelings hurt.
+  intro: Send us your site. We check it on desktop and mobile, the way your customers actually see it, and send back one page with the fixes that matter most.
+  button: Get mine
+  sample_site: yourwebsite.com, checked on desktop and mobile
+  sample:
+  - device: Mobile
+    problem: Your phone number is hiding.
+    why: On a phone it sits at the very bottom, under everything else.
+  - device: Desktop + mobile
+    problem: The contact form goes nowhere.
+    why: Messages vanish, and nobody can tell you, because the form is how they'd tell you.
+  - device: Desktop
+    problem: The footer says © 2014.
+    why: Visitors notice, and they assume the rest is just as old.
+  footnote: Yours is free. Ask below.
+pricing:
+  allinone:
+    flag: One person to call
+    name: All-in-one
+    price: $1,800
+    terms: One time, or 3 payments of $600. Plans from $79 a month.
+    includes:
+    - Everything in Website
+    - Domain and DNS set up, or moved over for you
+    - Business email set up, with your old mail moved over
+    - We manage your hosting, domain renewals and email accounts
+    - Domain, hosting and email billed at the provider's price, with no markup
+    button: Start with a free teardown
+  website:
+    name: Website
+    price: $1,500
+    terms: One time, or 3 payments of $500
+    includes:
+    - A custom website of up to 5 pages, built from your logo and assets
+    - Looks right on phones
+    - A contact form that actually sends
+    - Google Business Profile setup
+    note: You keep your own hosting and email. Nonprofits get 15% off either package.
+  custom:
+    name: Custom
+    price: Let's talk
+    text: Bigger sites, online stores, multiple locations, something unusual, or you'd just rather discuss pricing privately. Tell us what you need and we'll put together a quote that fits.
+    button: Request a consultation
+  plans:
+    title: Monthly plans
+    text: Backups, security updates, uptime checks and edits when you need them. All-in-one plans also cover your domain, hosting and email accounts. Month to month, with no contract.
+    rows:
+    - name: Steady
+      website: $49
+      allinone: $79
+      edits: '2'
+    - name: Fast
+      website: $99
+      allinone: $129
+      edits: '6'
+    - name: Rush
+      website: $199
+      allinone: $229
+      edits: '15'
+    note: Each step up gets faster replies and faster edits. Provider costs (domain, hosting, each email inbox) are listed in your quote before you sign.
+  extras:
+    title: Extras
+    text: '$100 per extra page. Features start at $150: donation or booking forms, photo galleries, event calendars and video. Every extra gets a fixed price before we start.'
+  title: Better than yo momma's price tag.
+  intro: Two ways to start, or a custom quote. Fixed prices, month-to-month plans, and you own your site from day one.
+how:
+  needs:
+    title: What we need from you
+    checklist:
+    - Logo files, vector or high resolution
+    - Photos, and any video you want on the site
+    - Brand colors and fonts, if you have them
+    - Your current wording, team details, hours and contact info
+    note: We don't design logos or take photos.
+  title: How it works
+  intro: We tear it down, then we build it back better.
+  steps:
+  - title: Get a free teardown
+    text: Send us your current site. You get one page of fixes, for desktop and mobile.
+  - title: Pick a package
+    text: Website or All-in-one, plus any extras. Every price is fixed before work starts.
+  - title: Send your stuff
+    text: Logo, photos, colors and the words you already use. Work starts when they arrive.
+  - title: Approve it
+    text: You see the whole site first. Nothing goes live until you say so.
+  - title: Go live
+    text: Add a care plan and we keep it fresh, safe and backed up.
+faq:
+  title: Questions people ask
+  questions:
+  - q: Do I own my website?
+    a: Yes, from day one.
+  - q: Can I get a custom quote?
+    a: Yes. If your project doesn’t fit a package, or you’d rather talk pricing privately, pick “A custom quote or consultation” in the form below and we’ll set up a time to talk.
+  - q: Is there a contract?
+    a: The site is a one-time price. Monthly plans are month to month.
+  - q: Do you mark up hosting or email?
+    a: No. Your domain, hosting and email are billed at whatever the provider charges, whether that’s GoDaddy, Cloudflare or another host. You’ll see each cost in your quote before you sign. You pay us for the work of managing them, through your monthly plan.
+  - q: Will my site have yo momma jokes on it?
+    a: No. We keep the jokes for ourselves. Your site sounds like you.
+  - q: Can my site move like this one?
+    a: If it suits your brand, yes. Every animation here is something we can build for you, and we keep it calm for visitors who turn motion off.
+  - q: I don't have a logo or good photos.
+    a: We build around the logo, photos and colors you already have. We don't make logos or take photos, so tell us what you've got and we'll start there.
+  - q: Where are you?
+    a: Northeast Ohio. We also work with clients anywhere, remotely.
+  - q: How do I start?
+    a: Use the form below, or email [dude@bettertym.com](mailto:dude@bettertym.com).
+contact:
+  title: Better than yo momma's contact form.
+  intro: Ask for a free teardown or tell us what you need. Messages go straight to our inbox.
+  email_prompt: Rather email?
+footer:
+  line: Better Tym · Web design, development & management in Northeast Ohio

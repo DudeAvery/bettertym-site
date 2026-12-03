@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Better Tym | Web Design, Development &amp; Management in Northeast Ohio</title>
-<meta name="description" content="Custom websites for businesses and nonprofits in Stark County and Northeast Ohio. Website or all-in-one with domain and email management. Free site teardown.">
+<title>{{ seo.title | t }}</title>
+<meta name="description" content="{{ seo.description | a }}">
 <link rel="canonical" href="https://bettertym.com/">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#FFD02E">
@@ -14,12 +14,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Better Tym">
 <meta property="og:url" content="https://bettertym.com/">
-<meta property="og:title" content="Better Tym | Better than yo momma's website">
-<meta property="og:description" content="Custom websites for businesses and nonprofits in Northeast Ohio. Big-agency polish without the big-agency price.">
+<meta property="og:title" content="{{ seo.share_title | a }}">
+<meta property="og:description" content="{{ seo.share_description | a }}">
 <meta property="og:image" content="https://bettertym.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Better than yo momma's website. Better Tym, web design, development and management in Northeast Ohio.">
+<meta property="og:image:alt" content="{{ seo.share_image_alt | a }}">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
@@ -32,7 +32,7 @@
       "alternateName": ["BTYM", "Better Tym Web Design"],
       "description": "Website design, development and management, including domain, hosting and email management, for businesses and nonprofits of any size in Northeast Ohio.",
       "url": "https://bettertym.com/",
-      "email": "dude@bettertym.com",
+      "email": "{{ site.email | j }}",
       "image": "https://bettertym.com/og.png",
       "logo": "https://bettertym.com/apple-touch-icon.png",
       "priceRange": "$$",
@@ -51,12 +51,10 @@
         "@type": "OfferCatalog",
         "name": "Website packages",
         "itemListElement": [
-          {"@type": "Offer", "name": "Website: custom website up to 5 pages", "price": "1500", "priceCurrency": "USD"},
-          {"@type": "Offer", "name": "All-in-one: website plus domain, hosting and email management", "price": "1800", "priceCurrency": "USD"},
-          {"@type": "Offer", "name": "Care plan: Steady", "price": "49", "priceCurrency": "USD"},
-          {"@type": "Offer", "name": "Care plan: Fast", "price": "99", "priceCurrency": "USD"},
-          {"@type": "Offer", "name": "Care plan: Rush", "price": "199", "priceCurrency": "USD"}
-        ]
+          {"@type": "Offer", "name": "Website: custom website up to 5 pages", "price": "{{ pricing.website.price | digits }}", "priceCurrency": "USD"},
+          {"@type": "Offer", "name": "All-in-one: website plus domain, hosting and email management", "price": "{{ pricing.allinone.price | digits }}", "priceCurrency": "USD"},
+{% for p in pricing.plans.rows %}          {"@type": "Offer", "name": "Care plan: {{ p.name | j }}", "price": "{{ p.website | digits }}", "priceCurrency": "USD"}{{ "," if not loop.last else "" }}
+{% endfor %}        ]
       }
     },
     {
@@ -195,16 +193,39 @@ p{margin:0}
 
 /* Before / after demo */
 .demo{position:relative}
-.demo-frame{position:relative;border:2px solid var(--ink);border-radius:var(--radius);overflow:hidden;box-shadow:8px 8px 0 var(--marker);background:#fff;aspect-ratio:4/3.4;user-select:none;touch-action:pan-y}
+.demo-frame{position:relative;border:2px solid var(--ink);border-radius:var(--radius);overflow:hidden;box-shadow:8px 8px 0 var(--marker);background:#fff;aspect-ratio:4/3.3;user-select:none;touch-action:pan-y}
 .demo-bar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#11151F;color:#fff;font-size:.75rem;font-family:ui-monospace,Menlo,Consolas,monospace}
 .demo-bar i{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block}
 .demo-bar span{margin-left:8px;color:#C9CED9}
 .pane{position:absolute;inset:32px 0 38px 0;overflow:hidden}
 .demo-foot{position:absolute;left:0;right:0;bottom:0;height:38px;background:#11151F;display:flex;justify-content:space-between;align-items:center;padding:0 10px;z-index:3;pointer-events:none}
-.scale{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;border:0;display:block;background:#fff}
-.before{background:#bdbdbd}
-.after{background:#fff;clip-path:inset(0 0 0 var(--pos,50%));transition:clip-path .08s linear}
-@media (max-width:560px){.demo-frame{aspect-ratio:4/5}}
+/* Before: yo momma's site */
+.before{background:#c0c0c0 repeating-linear-gradient(45deg,#c8c8c8 0 6px,#bdbdbd 6px 12px);color:#000;font-family:"Times New Roman",Times,serif;padding:14px;text-align:center}
+.before h4{margin:4px 0 6px;font-size:clamp(1rem,3.4vw,1.5rem);color:#000080;font-style:italic;text-decoration:underline}
+.before .uc{display:inline-block;background:repeating-linear-gradient(-45deg,#000 0 8px,#ffd400 8px 16px);color:#000;font-weight:700;padding:2px 8px;margin:4px 0}
+.before .uc b{background:#ffd400;padding:0 4px}
+.before p{font-size:.85rem;margin:6px 0}
+.before a{color:#0000ee}
+.before .counter{display:inline-block;background:#000;color:#39ff14;font-family:monospace;padding:1px 6px;letter-spacing:2px}
+.before .tbl{display:grid;grid-template-columns:1fr 1fr;gap:4px;border:3px ridge #888;padding:4px;margin:8px auto;max-width:300px;font-size:.78rem;background:#fff}
+.before .tbl span{border:1px solid #999;padding:3px}
+.before .blink{animation:blink 1s steps(1) infinite;color:#f00;font-weight:700}
+@keyframes blink{50%{opacity:0}}
+/* After: Better Tym build */
+.after{background:var(--surface);color:var(--ink);font-family:var(--body);clip-path:inset(0 0 0 var(--pos,50%));transition:clip-path .08s linear}
+.after .nav{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.8rem;font-weight:600}
+.after .nav b{font-family:var(--display);font-weight:400;font-size:1.1rem;letter-spacing:.03em;text-transform:uppercase}
+@media (max-width:480px){.after .nav span{display:none}}
+.after .nav em{white-space:nowrap;font-style:normal;background:var(--cobalt);color:var(--on-cobalt);padding:.3em .8em;border-radius:999px}
+.after .heroish{padding:18px 16px;display:grid;gap:8px;justify-items:end;text-align:right}
+.after .heroish strong{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(1.4rem,4.6vw,2.2rem);line-height:1}
+.after .heroish small{color:var(--muted);font-size:.82rem;max-width:34ch}
+.after .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.after .chips span{font-size:.72rem;font-weight:700;border:1.5px solid var(--line);border-radius:999px;padding:.2em .7em}
+.after .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px}
+.after .tiles i{display:block;aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,var(--cobalt),color-mix(in srgb,var(--cobalt) 40%,var(--marker)))}
+.after .tiles i:nth-child(2){background:linear-gradient(135deg,var(--marker),#ff9f43)}
+.after .tiles i:nth-child(3){background:linear-gradient(135deg,var(--ink),var(--cobalt))}
 .tag{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.25em .6em;border-radius:4px;z-index:3;pointer-events:none}
 .tag.b{background:#3A3F4B;color:#fff}
 .tag.a{background:#1F44D1;color:#fff}
@@ -389,86 +410,100 @@ textarea{min-height:140px;resize:vertical}
 
     <div class="wrap">
       <div>
-        <h1 class="eyebrow"><span class="pulse" aria-hidden="true"></span>Web design, development &amp; management in Northeast Ohio</h1>
+        <h1 class="eyebrow"><span class="pulse" aria-hidden="true"></span>{{ hero.headline | t }}</h1>
         <p class="display">Better than <span class="sticker">yo momma's</span>
-          <span class="rotator" id="rotator" aria-hidden="true"><span class="on">website.</span><span>web guy.</span><span>contact form.</span><span>email management.</span><span>password sticky note.</span></span><span class="sr-only">website.</span>
+          <span class="rotator" id="rotator" aria-hidden="true">{% for r in hero.rotator %}<span{% if loop.first %} class="on"{% endif %}>{{ r.word | t }}</span>{% endfor %}</span><span class="sr-only">{{ hero.rotator[0].word | t }}</span>
         </p>
-        <p class="rot-sub" id="rot-sub"><span class="on">Custom-built for your business. Not a template.</span><span aria-hidden="true">One person to call for your site, domain and email.</span><span aria-hidden="true">Messages that actually reach your inbox.</span><span aria-hidden="true">A real you@yourbusiness.com, set up and looked after.</span><span aria-hidden="true">Updates, backups and security, handled.</span></p>
-        <p class="lede">Better Tym designs, builds and manages custom websites for businesses and nonprofits of any size, from Stark County, Ohio and beyond. We can also look after your domain, hosting and business email, at the providers’ own prices.</p>
+        <p class="rot-sub" id="rot-sub">{% for r in hero.rotator %}<span{% if loop.first %} class="on"{% else %} aria-hidden="true"{% endif %}>{{ r.sub | t }}</span>{% endfor %}</p>
+        <p class="lede">{{ hero.intro | t }}</p>
         <div class="cta-row">
-          <a class="btn magnetic" href="#contact">Get a free teardown <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="btn ghost" href="#pricing">See prices</a>
+          <a class="btn magnetic" href="#contact">{{ hero.button | t }} <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn ghost" href="#pricing">{{ hero.button2 | t }}</a>
         </div>
-        <p class="note">The teardown covers your site on desktop and mobile. One page, and free.</p>
+        <p class="note">{{ hero.note | t }}</p>
       </div>
 
       <div class="demo">
         <div class="demo-frame" id="demo" style="--pos:50%">
           <div class="demo-bar"><i></i><i></i><i></i><span>mainstreetbakery.example</span></div>
-          <div class="pane before" aria-hidden="true"><iframe class="scale" data-w="1000" src="examples/frame-old.html" title="Example of an outdated bakery website" tabindex="-1" scrolling="no"></iframe></div>
-          <div class="pane after" aria-hidden="true"><iframe class="scale" data-w="auto" src="examples/frame-new.html" title="Example of the same bakery rebuilt by Better Tym" tabindex="-1" scrolling="no"></iframe></div>
+          <div class="pane before" aria-hidden="true">
+            <span class="blink">★ NEW ★</span>
+            <h4>Welcome to our Home Page!!!</h4>
+            <div class="uc"><b>UNDER CONSTRUCTION</b></div>
+            <p>Best viewed in Internet Explorer at 800×600</p>
+            <div class="tbl"><span><a href="#demo" tabindex="-1">Click Here</a></span><span><a href="#demo" tabindex="-1">Our Breads</a></span><span><a href="#demo" tabindex="-1">Guestbook</a></span><span><a href="#demo" tabindex="-1">Links</a></span></div>
+            <p>You are visitor # <span class="counter">000412</span></p>
+            <p>© 2009 · Last updated: who knows</p>
+          </div>
+          <div class="pane after" aria-hidden="true">
+            <div class="nav"><b>Main St. Bakery</b><span>Menu · Order · Visit</span><em>Order ahead</em></div>
+            <div class="heroish">
+              <div class="chips"><span>Open till 6</span><span>Pickup in 15 min</span></div>
+              <strong>Fresh bread.<br>Real butter.</strong>
+              <small>Order on your phone, skip the line, and find us in two taps.</small>
+            </div>
+            <div class="tiles"><i></i><i></i><i></i></div>
+          </div>
           <div class="demo-foot" aria-hidden="true"><span class="tag b">← Yo momma's site</span><span class="tag a">Better Tym site →</span></div>
           <input type="range" id="demo-range" min="0" max="100" value="50" aria-label="Compare an old website with a Better Tym website. Slide to reveal more of either.">
           <div class="handle" aria-hidden="true"><span>⇆</span></div>
         </div>
-        <p class="demo-cap">Drag to compare. <span class="note">A made-up bakery, before and after.</span> <a href="examples/main-st-bakery.html">See the full demo →</a></p>
+        <p class="demo-cap">Drag to compare. <span class="note">A made-up bakery, before and after.</span></p>
       </div>
     </div>
   </div>
 
   <div class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      <span>Better than yo momma's website</span><span>Better than yo momma's web guy</span><span>Better than yo momma's contact form</span><span>Better than yo momma's email management</span><span>Better than yo momma's password sticky note</span><span>Better than yo momma's website</span><span>Better than yo momma's web guy</span><span>Better than yo momma's contact form</span><span>Better than yo momma's email management</span><span>Better than yo momma's password sticky note</span>
+      {% for _ in [1, 2] %}{% for r in hero.rotator %}<span>Better than yo momma's {{ r.word | nodot | t }}</span>{% endfor %}{% endfor +%}
     </div>
   </div>
 
   <section id="who" class="flush" aria-labelledby="who-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <h2 id="who-title">Any size. Any industry. Zero experience needed.</h2>
-        <p class="lede">From a one-person shop to a company with a few hundred people: if nobody on your team owns the website, we're built for you.</p>
+        <h2 id="who-title">{{ who.title | t }}</h2>
+        <p class="lede">{{ who.intro | t }}</p>
       </div>
       <div class="grid3">
         <article class="card tilt reveal">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg></div>
-          <h3>Businesses</h3>
-          <p>Customers search before they call. Your site should look as good as the work you actually do.</p>
+          <h3>{{ who.cards[0].title | t }}</h3>
+          <p>{{ who.cards[0].text | t }}</p>
         </article>
         <article class="card tilt reveal">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"/></svg></div>
-          <h3>Nonprofits and community groups</h3>
-          <p>Donors, members and volunteers look you up before they show up. Give them a site that earns their trust.</p>
-          <span class="flag">15% off for nonprofits</span>
+          <h3>{{ who.cards[1].title | t }}</h3>
+          <p>{{ who.cards[1].text | t }}</p>
+          <span class="flag">{{ who.cards[1].flag | t }}</span>
         </article>
         <article class="card tilt reveal">
           <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>
-          <h3>Shops, trades and services</h3>
-          <p>Your Facebook page has been doing all the work. Give it a day off.</p>
+          <h3>{{ who.cards[2].title | t }}</h3>
+          <p>{{ who.cards[2].text | t }}</p>
         </article>
       </div>
-      <p class="note after-grid">Based in NE Ohio, supporting businesses in Canton, Massillon, North Canton and Akron. We work with clients anywhere.</p>
+      <p class="note after-grid">{{ who.location | t }}</p>
     </div>
   </section>
 
   <section id="teardown" aria-labelledby="td-title">
     <div class="wrap td-grid">
       <div class="section-head reveal">
-        <h2 id="td-title">Free teardown. Zero feelings hurt.</h2>
-        <p class="lede">Send us your site. We check it on desktop and mobile, the way your customers actually see it, and send back one page with the fixes that matter most.</p>
-        <p><a class="btn magnetic" href="#contact">Get mine <span class="arrow" aria-hidden="true">→</span></a></p>
+        <h2 id="td-title">{{ teardown.title | t }}</h2>
+        <p class="lede">{{ teardown.intro | t }}</p>
+        <p><a class="btn magnetic" href="#contact">{{ teardown.button | t }} <span class="arrow" aria-hidden="true">→</span></a></p>
       </div>
       <aside class="teardown reveal" aria-label="Sample teardown">
         <div class="td-head">
           <h3>Sample teardown</h3>
           <span class="chip">Example</span>
         </div>
-        <p class="td-site">yourwebsite.com, checked on desktop and mobile</p>
+        <p class="td-site">{{ teardown.sample_site | t }}</p>
         <ol class="fixes">
-          <li><span class="num">1</span><div><span class="dev">Mobile</span><strong>Your phone number is hiding.</strong><span class="why">On a phone it sits at the very bottom, under everything else.</span></div></li>
-          <li><span class="num">2</span><div><span class="dev">Desktop + mobile</span><strong>The contact form goes nowhere.</strong><span class="why">Messages vanish, and nobody can tell you, because the form is how they'd tell you.</span></div></li>
-          <li><span class="num">3</span><div><span class="dev">Desktop</span><strong>The footer says © 2014.</strong><span class="why">Visitors notice, and they assume the rest is just as old.</span></div></li>
-        </ol>
-        <p class="td-foot">Yours is free. Ask below.</p>
+{% for f in teardown.sample %}          <li><span class="num">{{ loop.index }}</span><div><span class="dev">{{ f.device | t }}</span><strong>{{ f.problem | t }}</strong><span class="why">{{ f.why | t }}</span></div></li>
+{% endfor %}        </ol>
+        <p class="td-foot">{{ teardown.footnote | t }}</p>
       </aside>
     </div>
   </section>
@@ -476,70 +511,61 @@ textarea{min-height:140px;resize:vertical}
   <section id="pricing" aria-labelledby="pricing-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <h2 id="pricing-title">Better than yo momma's price tag.</h2>
-        <p class="lede">Two ways to start, or a custom quote. Fixed prices, month-to-month plans, and you own your site from day one.</p>
+        <h2 id="pricing-title">{{ pricing.title | t }}</h2>
+        <p class="lede">{{ pricing.intro | t }}</p>
       </div>
 
       <div class="price-grid">
         <article class="card launch reveal">
-          <span class="flag">One person to call</span>
-          <h3>All-in-one</h3>
-          <p class="price">$1,800</p>
-          <p class="price-sub">One time, or 3 payments of $600. Plans from $79 a month.</p>
+          <span class="flag">{{ pricing.allinone.flag | t }}</span>
+          <h3>{{ pricing.allinone.name | t }}</h3>
+          <p class="price">{{ pricing.allinone.price | t }}</p>
+          <p class="price-sub">{{ pricing.allinone.terms | t }}</p>
           <ul class="checks">
-            <li>Everything in Website</li>
-            <li>Domain and DNS set up, or moved over for you</li>
-            <li>Business email set up, with your old mail moved over</li>
-            <li>We manage your hosting, domain renewals and email accounts</li>
-            <li>Domain, hosting and email billed at the provider's price, with no markup</li>
-          </ul>
-          <a class="btn magnetic" href="#contact">Start with a free teardown <span class="arrow" aria-hidden="true">→</span></a>
+{% for it in pricing.allinone.includes %}            <li>{{ it | t }}</li>
+{% endfor %}          </ul>
+          <a class="btn magnetic" href="#contact">{{ pricing.allinone.button | t }} <span class="arrow" aria-hidden="true">→</span></a>
         </article>
 
         <article class="card tilt reveal">
-          <h3>Website</h3>
-          <p class="price-sm">$1,500</p>
-          <p class="price-sub">One time, or 3 payments of $500</p>
+          <h3>{{ pricing.website.name | t }}</h3>
+          <p class="price-sm">{{ pricing.website.price | t }}</p>
+          <p class="price-sub">{{ pricing.website.terms | t }}</p>
           <ul class="checks">
-            <li>A custom website of up to 5 pages, built from your logo and assets</li>
-            <li>Looks right on phones</li>
-            <li>A contact form that actually sends</li>
-            <li>Google Business Profile setup</li>
-          </ul>
-          <p class="note">You keep your own hosting and email. Nonprofits get 15% off either package.</p>
+{% for it in pricing.website.includes %}            <li>{{ it | t }}</li>
+{% endfor %}          </ul>
+          <p class="note">{{ pricing.website.note | t }}</p>
         </article>
       </div>
 
       <article class="card custom reveal">
         <div>
-          <h3>Custom</h3>
-          <p class="price-sm">Let's talk</p>
-          <p>Bigger sites, online stores, multiple locations, something unusual, or you'd just rather discuss pricing privately. Tell us what you need and we'll put together a quote that fits.</p>
+          <h3>{{ pricing.custom.name | t }}</h3>
+          <p class="price-sm">{{ pricing.custom.price | t }}</p>
+          <p>{{ pricing.custom.text | t }}</p>
         </div>
-        <a class="btn ghost" href="#contact" data-need="A custom quote or consultation">Request a consultation <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn ghost" href="#contact" data-need="A custom quote or consultation">{{ pricing.custom.button | t }} <span class="arrow" aria-hidden="true">→</span></a>
       </article>
 
       <article class="card care reveal">
-        <h3>Monthly plans</h3>
-        <p>Backups, security updates, uptime checks and edits when you need them. All-in-one plans also cover your domain, hosting and email accounts. Month to month, with no contract.</p>
+        <h3>{{ pricing.plans.title | t }}</h3>
+        <p>{{ pricing.plans.text | t }}</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr><th scope="col">Plan</th><th scope="col">Website</th><th scope="col">All-in-one</th><th scope="col">Edits a month</th></tr>
             </thead>
             <tbody>
-              <tr><td>Steady</td><td class="amt">$49</td><td class="amt">$79</td><td>2</td></tr>
-              <tr><td>Fast</td><td class="amt">$99</td><td class="amt">$129</td><td>6</td></tr>
-              <tr><td>Rush</td><td class="amt">$199</td><td class="amt">$229</td><td>15</td></tr>
-            </tbody>
+{% for p in pricing.plans.rows %}              <tr><td>{{ p.name | t }}</td><td class="amt">{{ p.website | t }}</td><td class="amt">{{ p.allinone | t }}</td><td>{{ p.edits | t }}</td></tr>
+{% endfor %}            </tbody>
           </table>
         </div>
-        <p class="note">Each step up gets faster replies and faster edits. Provider costs (domain, hosting, each email inbox) are listed in your quote before you sign.</p>
+        <p class="note">{{ pricing.plans.note | t }}</p>
       </article>
 
       <article class="card care reveal">
-        <h3>Extras</h3>
-        <p>$100 per extra page. Features start at $150: donation or booking forms, photo galleries, event calendars and video. Every extra gets a fixed price before we start.</p>
+        <h3>{{ pricing.extras.title | t }}</h3>
+        <p>{{ pricing.extras.text | t }}</p>
       </article>
     </div>
   </section>
@@ -547,29 +573,22 @@ textarea{min-height:140px;resize:vertical}
   <section id="how" aria-labelledby="how-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <h2 id="how-title">How it works</h2>
-        <p class="lede">We tear it down, then we build it back better.</p>
+        <h2 id="how-title">{{ how.title | t }}</h2>
+        <p class="lede">{{ how.intro | t }}</p>
       </div>
       <div class="steps-wrap">
         <div class="steps-line" aria-hidden="true"><i></i></div>
         <ol class="steps">
-          <li class="reveal"><h3>Get a free teardown</h3><p>Send us your current site. You get one page of fixes, for desktop and mobile.</p></li>
-          <li class="reveal"><h3>Pick a package</h3><p>Website or All-in-one, plus any extras. Every price is fixed before work starts.</p></li>
-          <li class="reveal"><h3>Send your stuff</h3><p>Logo, photos, colors and the words you already use. Work starts when they arrive.</p></li>
-          <li class="reveal"><h3>Approve it</h3><p>You see the whole site first. Nothing goes live until you say so.</p></li>
-          <li class="reveal"><h3>Go live</h3><p>Add a care plan and we keep it fresh, safe and backed up.</p></li>
-        </ol>
+{% for st in how.steps %}          <li class="reveal"><h3>{{ st.title | t }}</h3><p>{{ st.text | t }}</p></li>
+{% endfor %}        </ol>
       </div>
 
       <article class="card needs reveal">
-        <h3>What we need from you</h3>
+        <h3>{{ how.needs.title | t }}</h3>
         <ul class="checks">
-          <li>Logo files, vector or high resolution</li>
-          <li>Photos, and any video you want on the site</li>
-          <li>Brand colors and fonts, if you have them</li>
-          <li>Your current wording, team details, hours and contact info</li>
-        </ul>
-        <p class="note">We don't design logos or take photos.</p>
+{% for it in how.needs.checklist %}          <li>{{ it | t }}</li>
+{% endfor %}        </ul>
+        <p class="note">{{ how.needs.note | t }}</p>
       </article>
     </div>
   </section>
@@ -577,19 +596,11 @@ textarea{min-height:140px;resize:vertical}
   <section id="faq" aria-labelledby="faq-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <h2 id="faq-title">Questions people ask</h2>
+        <h2 id="faq-title">{{ faq.title | t }}</h2>
       </div>
       <div class="faq">
-        <details class="reveal" open><summary>Do I own my website?</summary><p>Yes, from day one.</p></details>
-        <details class="reveal"><summary>Can I get a custom quote?</summary><p>Yes. If your project doesn’t fit a package, or you’d rather talk pricing privately, pick “A custom quote or consultation” in the form below and we’ll set up a time to talk.</p></details>
-        <details class="reveal"><summary>Is there a contract?</summary><p>The site is a one-time price. Monthly plans are month to month.</p></details>
-        <details class="reveal"><summary>Do you mark up hosting or email?</summary><p>No. Your domain, hosting and email are billed at whatever the provider charges, whether that’s GoDaddy, Cloudflare or another host. You’ll see each cost in your quote before you sign. You pay us for the work of managing them, through your monthly plan.</p></details>
-        <details class="reveal"><summary>Will my site have yo momma jokes on it?</summary><p>No. We keep the jokes for ourselves. Your site sounds like you.</p></details>
-        <details class="reveal"><summary>Can my site move like this one?</summary><p>If it suits your brand, yes. Every animation here is something we can build for you, and we keep it calm for visitors who turn motion off.</p></details>
-        <details class="reveal"><summary>I don't have a logo or good photos.</summary><p>We build around the logo, photos and colors you already have. We don't make logos or take photos, so tell us what you've got and we'll start there.</p></details>
-        <details class="reveal"><summary>Where are you?</summary><p>Northeast Ohio. We also work with clients anywhere, remotely.</p></details>
-        <details class="reveal"><summary>How do I start?</summary><p>Use the form below, or email <a href="mailto:dude@bettertym.com">dude@bettertym.com</a>.</p></details>
-      </div>
+{% for f in faq.questions %}        <details class="reveal"{% if loop.first %} open{% endif %}><summary>{{ f.q | t }}</summary><p>{{ f.a | md }}</p></details>
+{% endfor %}      </div>
     </div>
   </section>
 
@@ -597,12 +608,12 @@ textarea{min-height:140px;resize:vertical}
     <div class="wrap contact-grid">
       <div>
         <div class="section-head">
-          <h2 id="contact-title">Better than yo momma's contact form.</h2>
-          <p class="lede">Ask for a free teardown or tell us what you need. Messages go straight to our inbox.</p>
+          <h2 id="contact-title">{{ contact.title | t }}</h2>
+          <p class="lede">{{ contact.intro | t }}</p>
         </div>
         <div class="direct">
-          <p class="note">Rather email?</p>
-          <p class="email-big"><a href="mailto:dude@bettertym.com">dude@bettertym.com</a></p>
+          <p class="note">{{ contact.email_prompt | t }}</p>
+          <p class="email-big"><a href="mailto:{{ site.email | a }}">{{ site.email | t }}</a></p>
         </div>
       </div>
 
@@ -651,7 +662,7 @@ textarea{min-height:140px;resize:vertical}
         <input type="hidden" name="_template" value="table">
         <input type="hidden" name="_captcha" value="false">
 
-        <p id="preview-note" class="preview-note" hidden>This is a preview copy, so the form won't send from here. On bettertym.com it goes straight to dude@bettertym.com.</p>
+        <p id="preview-note" class="preview-note" hidden>This is a preview copy, so the form won't send from here. On bettertym.com it goes straight to {{ site.email | t }}.</p>
 
         <div class="form-foot">
           <button id="send-btn" class="btn" type="submit">Send it <span class="arrow" aria-hidden="true">→</span></button>
@@ -665,8 +676,8 @@ textarea{min-height:140px;resize:vertical}
 
 <footer class="site-footer">
   <div class="wrap">
-    <p>© 2026 Better Tym · Web design, development &amp; management in Northeast Ohio</p>
-    <p><a href="mailto:dude@bettertym.com">dude@bettertym.com</a></p>
+    <p>© {{ year }} {{ footer.line | t }}</p>
+    <p><a href="mailto:{{ site.email | a }}">{{ site.email | t }}</a></p>
   </div>
 </footer>
 
@@ -730,21 +741,6 @@ textarea{min-height:140px;resize:vertical}
     }
   }
 
-
-  /* Fit each demo pane: draw the site at a real width, then scale it to the frame */
-  function fitPanes(){
-    if (!demo) return;
-    var W = demo.clientWidth;
-    demo.querySelectorAll(".scale").forEach(function(box){
-      var dw = box.dataset.w === "auto" ? (window.innerWidth < 700 ? 400 : 980) : +box.dataset.w;
-      var k = W / dw, H = box.parentNode.clientHeight;
-      box.style.width = dw + "px"; box.style.height = (H / k) + "px";
-      box.style.transform = "scale(" + k + ")";
-    });
-  }
-  fitPanes();
-  if ("ResizeObserver" in window && demo) new ResizeObserver(fitPanes).observe(demo); else window.addEventListener("resize", fitPanes);
-
   /* Floating icon parallax */
   if (finePointer && !reduce) {
     var hero = document.querySelector(".hero"), layers = document.querySelectorAll(".floaters .layer");
@@ -805,7 +801,7 @@ textarea{min-height:140px;resize:vertical}
 
   /* Contact form */
   var ENDPOINT = "https://formsubmit.co/ajax/256eb52e5e9767aa82d95570428c757d";
-  var FAIL = "That didn't go through. Please email dude@bettertym.com instead.";
+  var FAIL = "That didn't go through. Please email {{ site.email | j }} instead.";
   var form = document.getElementById("contact-form");
   var status = document.getElementById("form-status");
   var btn = document.getElementById("send-btn");
@@ -838,7 +834,7 @@ textarea{min-height:140px;resize:vertical}
     })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        if (res.ok && String(res.j.success) === "true") { form.reset(); show("Sent. We'll reply from dude@bettertym.com.", "ok"); confetti(); }
+        if (res.ok && String(res.j.success) === "true") { form.reset(); show("Sent. We'll reply from {{ site.email | j }}.", "ok"); confetti(); }
         else { show(FAIL, "err"); }
       })
       .catch(function () { show(FAIL, "err"); })
