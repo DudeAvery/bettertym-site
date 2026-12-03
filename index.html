@@ -252,6 +252,9 @@ section.flush{border-top:0}
 .checks li{position:relative;padding-left:28px}
 .checks li::before{content:"";position:absolute;left:2px;top:.42em;width:14px;height:8px;border-left:3px solid var(--cobalt);border-bottom:3px solid var(--cobalt);transform:rotate(-45deg)}
 .care{margin-top:20px}
+.card.custom{margin-top:20px;grid-template-columns:1fr auto;align-items:center;gap:24px;border-style:dashed;border-width:2px;border-color:var(--muted)}
+.card.custom > div{display:grid;gap:10px}
+@media (max-width:700px){.card.custom{grid-template-columns:1fr}.card.custom .btn{justify-self:start}}
 .table-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line)}
@@ -667,7 +670,7 @@ textarea{min-height:140px;resize:vertical}
     <div class="wrap">
       <div class="section-head reveal">
         <h2 id="pricing-title">Better than yo momma's price tag.</h2>
-        <p class="lede">Two ways to start. Fixed prices, month-to-month plans, and you own your site from day one.</p>
+        <p class="lede">Two ways to start, or a custom quote. Fixed prices, month-to-month plans, and you own your site from day one.</p>
       </div>
 
       <div class="price-grid">
@@ -699,6 +702,15 @@ textarea{min-height:140px;resize:vertical}
           <p class="note">You keep your own hosting and email. Nonprofits get 15% off either package.</p>
         </article>
       </div>
+
+      <article class="card custom reveal">
+        <div>
+          <h3>Custom</h3>
+          <p class="price-sm">Let's talk</p>
+          <p>Bigger sites, online stores, multiple locations, something unusual, or you'd just rather discuss pricing privately. Tell us what you need and we'll put together a quote that fits.</p>
+        </div>
+        <a class="btn ghost" href="#contact" data-need="A custom quote or consultation">Request a consultation <span class="arrow" aria-hidden="true">→</span></a>
+      </article>
 
       <article class="card care reveal">
         <h3>Monthly plans</h3>
@@ -762,6 +774,7 @@ textarea{min-height:140px;resize:vertical}
       </div>
       <div class="faq">
         <details class="reveal" open><summary>Do I own my website?</summary><p>Yes, from day one.</p></details>
+        <details class="reveal"><summary>Can I get a custom quote?</summary><p>Yes. If your project doesn’t fit a package, or you’d rather talk pricing privately, pick “A custom quote or consultation” in the form below and we’ll set up a time to talk.</p></details>
         <details class="reveal"><summary>Is there a contract?</summary><p>The site is a one-time price. Monthly plans are month to month.</p></details>
         <details class="reveal"><summary>Do you mark up hosting or email?</summary><p>No. Your domain, hosting and email are billed at whatever the provider charges, whether that’s GoDaddy, Cloudflare or another host. You’ll see each cost in your quote before you sign. You pay us for the work of managing them, through your monthly plan.</p></details>
         <details class="reveal"><summary>Will my site have yo momma jokes on it?</summary><p>No. We keep the jokes for ourselves. Your site sounds like you.</p></details>
@@ -813,7 +826,8 @@ textarea{min-height:140px;resize:vertical}
             <option>A free teardown of my site</option>
             <option>A new website</option>
             <option>A refresh of my current site</option>
-            <option>A care plan</option>
+            <option>A monthly plan</option>
+            <option>A custom quote or consultation</option>
             <option>Something else</option>
           </select>
         </div>
@@ -971,6 +985,13 @@ textarea{min-height:140px;resize:vertical}
       if (t - t0 < 2600) requestAnimationFrame(frame); else ctx.clearRect(0,0,W,H);
     })(t0);
   }
+
+  /* Buttons that preselect the "What do you need?" field */
+  document.querySelectorAll("[data-need]").forEach(function (a) {
+    a.addEventListener("click", function () {
+      var sel = document.getElementById("f-need"); if (sel) sel.value = a.dataset.need;
+    });
+  });
 
   /* Contact form */
   var ENDPOINT = "https://formsubmit.co/ajax/256eb52e5e9767aa82d95570428c757d";
