@@ -804,7 +804,7 @@ textarea{min-height:140px;resize:vertical}
   });
 
   /* Contact form */
-  var ENDPOINT = "https://formsubmit.co/ajax/256eb52e5e9767aa82d95570428c757d";
+  var ENDPOINT = "https://zrwveutuuikapjspmpoq.supabase.co/functions/v1/form";
   var FAIL = "That didn't go through. Please email dude@bettertym.com instead.";
   var form = document.getElementById("contact-form");
   var status = document.getElementById("form-status");
@@ -823,6 +823,7 @@ textarea{min-height:140px;resize:vertical}
     if (!form.checkValidity()) { form.reportValidity(); return; }
     var data = {};
     new FormData(form).forEach(function (v, k) { data[k] = v; });
+    data.site = "bettertym"; data.page = location.href;
     if (data._honey) return;
     if (!live) { show("Preview only. On bettertym.com this would send.", "ok"); confetti(); return; }
 
