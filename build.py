@@ -6,6 +6,7 @@
     demo/                the Main St. Bakery demo shown on the homepage
     static/              files copied as they are: images, icons, robots.txt, sitemap.xml
     portal/              the Better Tym Portal app, served at /portal/
+    backend/             the portal's Supabase code; not part of the site
 
 Run:
     pip install -r requirements.txt

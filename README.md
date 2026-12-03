@@ -4,10 +4,13 @@ This branch holds the source for bettertym.com. `main` holds the finished files 
 
 ## Where things live
 
-- `content/home.yml`: every word on the homepage. Headlines, the rotating jokes, prices, plans, steps, FAQ, the contact email and the footer. Edit it by hand, or in the Better Tym Portal once it exists.
+- `content/home.yml`: every word on the homepage. Headlines, the rotating jokes, prices, plans, steps, FAQ, the contact email and the footer. Edit it by hand, or in the Better Tym Portal at bettertym.com/portal/.
 - `templates/home.html`: the homepage design. Each `{{ ... }}` slot is filled from `content/home.yml`.
 - `demo/`: the Main St. Bakery demo shown on the homepage.
 - `static/`: files copied as they are. Icons, the share image, robots.txt, sitemap.xml and the demo photos.
+- `content/fields.yml`: which words and photos the portal lets people change, with labels and limits.
+- `portal/`: the Better Tym Portal app, served at bettertym.com/portal/.
+- `backend/`: the portal's server code and database setup on Supabase. Saved here for safekeeping; never published to the site.
 - `build.py`: fills the design with the words and writes the finished site to `dist/`.
 
 ## Build
