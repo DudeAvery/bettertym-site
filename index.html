@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Better Tym | Web Design &amp; Development in Northeast Ohio</title>
-<meta name="description" content="Better Tym builds custom, mobile-friendly websites for businesses and nonprofits in Canton, Massillon, Akron and across Northeast Ohio. $1,500 launch, month-to-month care, free site teardown.">
+<meta name="description" content="Better Tym builds custom, mobile-friendly websites for businesses and nonprofits in Canton, Massillon, Akron and across Northeast Ohio. Website or all-in-one with domain and email, month-to-month plans, free site teardown.">
 <link rel="canonical" href="https://bettertym.com/">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#FFD02E">
@@ -46,12 +46,13 @@
         {"@type": "City", "name": "Cleveland, Ohio"},
         {"@type": "City", "name": "Wooster, Ohio"}
       ],
-      "knowsAbout": ["Web design", "Web development", "Small business websites", "Nonprofit websites", "Website maintenance", "Google Business Profile setup"],
+      "knowsAbout": ["Web design", "Web development", "Small business websites", "Nonprofit websites", "Website maintenance", "Domain management", "Business email setup", "Google Business Profile setup"],
       "hasOfferCatalog": {
         "@type": "OfferCatalog",
         "name": "Website packages",
         "itemListElement": [
-          {"@type": "Offer", "name": "Launch: custom website up to 5 pages", "price": "1500", "priceCurrency": "USD"},
+          {"@type": "Offer", "name": "Website: custom website up to 5 pages", "price": "1500", "priceCurrency": "USD"},
+          {"@type": "Offer", "name": "All-in-one: website plus domain, hosting and email management", "price": "1800", "priceCurrency": "USD"},
           {"@type": "Offer", "name": "Care plan: Steady", "price": "49", "priceCurrency": "USD"},
           {"@type": "Offer", "name": "Care plan: Fast", "price": "99", "priceCurrency": "USD"},
           {"@type": "Offer", "name": "Care plan: Rush", "price": "199", "priceCurrency": "USD"}
@@ -155,11 +156,15 @@ p{margin:0}
 .hero h1{font-size:clamp(3rem,9.5vw,6rem)}
 .hero h1 .sticker{animation:slap .7s var(--ease) .15s both}
 @keyframes slap{0%{transform:rotate(-14deg) scale(1.5);opacity:0}60%{transform:rotate(1deg) scale(.96);opacity:1}100%{transform:rotate(-2deg) scale(1)}}
-.rotator{display:inline-grid;vertical-align:bottom;color:var(--cobalt)}
-.rotator span{grid-area:1/1;white-space:nowrap;opacity:0;transform:translateY(.45em) rotateX(-70deg);transform-origin:50% 100%;transition:opacity .45s var(--ease),transform .45s var(--ease)}
+.rotator{display:grid;color:var(--cobalt)}
+.rotator span{grid-area:1/1;align-self:start;opacity:0;transform:translateY(.45em) rotateX(-70deg);transform-origin:50% 100%;transition:opacity .45s var(--ease),transform .45s var(--ease)}
 .rotator span.on{opacity:1;transform:none}
 .rotator span.off{opacity:0;transform:translateY(-.45em) rotateX(70deg)}
-.hero .lede{margin-top:20px}
+.rot-sub{display:grid;margin-top:16px;font-weight:700;font-size:1.15rem}
+.rot-sub span{grid-area:1/1;opacity:0;transform:translateY(6px);transition:opacity .45s var(--ease),transform .45s var(--ease);display:flex;gap:10px;align-items:baseline}
+.rot-sub span::before{content:"";flex:none;width:18px;height:3px;border-radius:2px;background:var(--marker);transform:translateY(-4px)}
+.rot-sub span.on{opacity:1;transform:none}
+.hero .lede{margin-top:16px}
 .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
 .hero .note{margin-top:14px}
 
@@ -497,10 +502,11 @@ textarea{min-height:140px;resize:vertical}
     <div class="wrap">
       <div>
         <p class="eyebrow"><span class="pulse" aria-hidden="true"></span>Web design &amp; development · Northeast Ohio</p>
-        <h1>Better than <span class="sticker">yo momma's</span><br>
-          <span class="rotator" id="rotator" aria-hidden="true"><span class="on">website.</span><span>homepage.</span><span>contact form.</span><span>web hosting.</span><span>business email.</span></span><span class="sr-only">website.</span>
+        <h1>Better than <span class="sticker">yo momma's</span>
+          <span class="rotator" id="rotator" aria-hidden="true"><span class="on">website.</span><span>web guy.</span><span>nephew who “does websites.”</span><span>contact form.</span><span>2009 email address.</span><span>password sticky note.</span></span><span class="sr-only">website.</span>
         </h1>
-        <p class="lede">Better Tym designs and builds custom websites for businesses and nonprofits of any size, from Canton and Massillon to Akron and beyond. You get big-agency polish without the big-agency price, and a site that looks as big as the work you do.</p>
+        <p class="rot-sub" id="rot-sub"><span class="on">Custom-built for your business. Not a template.</span><span aria-hidden="true">One person to call for your site, domain and email.</span><span aria-hidden="true">We build it right, then we stick around to run it.</span><span aria-hidden="true">Messages that actually reach your inbox.</span><span aria-hidden="true">A real you@yourbusiness.com, set up and looked after.</span><span aria-hidden="true">Updates, backups and security, handled.</span></p>
+        <p class="lede">Better Tym designs, builds and manages custom websites for businesses and nonprofits of any size, from Canton and Massillon to Akron and beyond. Want one person to call? We also look after your domain, hosting and business email, at the providers’ own prices.</p>
         <div class="cta-row">
           <a class="btn magnetic" href="#contact">Get a free teardown <span class="arrow" aria-hidden="true">→</span></a>
           <a class="btn ghost" href="#pricing">See prices</a>
@@ -601,7 +607,7 @@ textarea{min-height:140px;resize:vertical}
 
   <div class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      <span>Better than yo momma's website</span><span>Better than yo momma's homepage</span><span>Better than yo momma's contact form</span><span>Better than yo momma's web hosting</span><span>Better than yo momma's business email</span><span>Better than yo momma's website</span><span>Better than yo momma's homepage</span><span>Better than yo momma's contact form</span><span>Better than yo momma's web hosting</span><span>Better than yo momma's business email</span>
+      <span>Better than yo momma's website</span><span>Better than yo momma's web guy</span><span>Better than yo momma's nephew who “does websites”</span><span>Better than yo momma's contact form</span><span>Better than yo momma's 2009 email address</span><span>Better than yo momma's password sticky note</span><span>Better than yo momma's website</span><span>Better than yo momma's web guy</span><span>Better than yo momma's nephew who “does websites”</span><span>Better than yo momma's contact form</span><span>Better than yo momma's 2009 email address</span><span>Better than yo momma's password sticky note</span>
     </div>
   </div>
 
@@ -660,13 +666,28 @@ textarea{min-height:140px;resize:vertical}
     <div class="wrap">
       <div class="section-head reveal">
         <h2 id="pricing-title">Better than yo momma's price tag.</h2>
-        <p class="lede">One launch price, fixed-price extras, and month-to-month care. You own your site from day one.</p>
+        <p class="lede">Two ways to start. Fixed prices, month-to-month plans, and you own your site from day one.</p>
       </div>
 
       <div class="price-grid">
         <article class="card launch reveal">
-          <h3>Launch</h3>
-          <p class="price" data-count="1500">$1,500</p>
+          <span class="flag">One person to call</span>
+          <h3>All-in-one</h3>
+          <p class="price">$1,800</p>
+          <p class="price-sub">One time, or 3 payments of $600. Plans from $79 a month.</p>
+          <ul class="checks">
+            <li>Everything in Website</li>
+            <li>Domain and DNS set up, or moved over for you</li>
+            <li>Business email set up, with your old mail moved over</li>
+            <li>We manage your hosting, domain renewals and email accounts</li>
+            <li>Domain, hosting and email billed at the provider's price, with no markup</li>
+          </ul>
+          <a class="btn magnetic" href="#contact">Start with a free teardown <span class="arrow" aria-hidden="true">→</span></a>
+        </article>
+
+        <article class="card tilt reveal">
+          <h3>Website</h3>
+          <p class="price-sm">$1,500</p>
           <p class="price-sub">One time, or 3 payments of $500</p>
           <ul class="checks">
             <li>A custom website of up to 5 pages, built from your logo and assets</li>
@@ -674,35 +695,31 @@ textarea{min-height:140px;resize:vertical}
             <li>A contact form that actually sends</li>
             <li>Google Business Profile setup</li>
           </ul>
-          <span class="flag">Nonprofits get 15% off</span>
-          <a class="btn magnetic" href="#contact">Start with a free teardown <span class="arrow" aria-hidden="true">→</span></a>
-        </article>
-
-        <article class="card tilt reveal">
-          <h3>Customize</h3>
-          <p class="price-sm">$100</p>
-          <p class="price-sub">Per extra page</p>
-          <p>Features start at $150: donation or booking forms, photo galleries, event calendars and video.</p>
-          <p class="note">Every extra gets a fixed price before we start.</p>
+          <p class="note">You keep your own hosting and email. Nonprofits get 15% off either package.</p>
         </article>
       </div>
 
       <article class="card care reveal">
-        <h3>Care plans</h3>
-        <p>Hosting, backups, security updates, uptime checks, and edits when you need them. Month to month, with no contract.</p>
+        <h3>Monthly plans</h3>
+        <p>Backups, security updates, uptime checks and edits when you need them. All-in-one plans also cover your domain, hosting and email accounts. Month to month, with no contract.</p>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th scope="col">Plan</th><th scope="col">Per month</th><th scope="col">Small edits a month</th></tr>
+              <tr><th scope="col">Plan</th><th scope="col">Website</th><th scope="col">All-in-one</th><th scope="col">Small edits a month</th></tr>
             </thead>
             <tbody>
-              <tr><td>Steady</td><td class="amt">$49</td><td>2</td></tr>
-              <tr><td>Fast</td><td class="amt">$99</td><td>6</td></tr>
-              <tr><td>Rush</td><td class="amt">$199</td><td>15</td></tr>
+              <tr><td>Steady</td><td class="amt">$49</td><td class="amt">$79</td><td>2</td></tr>
+              <tr><td>Fast</td><td class="amt">$99</td><td class="amt">$129</td><td>6</td></tr>
+              <tr><td>Rush</td><td class="amt">$199</td><td class="amt">$229</td><td>15</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="note">Each step up gets faster replies and faster edits.</p>
+        <p class="note">Each step up gets faster replies and faster edits. Provider costs (domain, hosting, each email inbox) are listed in your quote before you sign.</p>
+      </article>
+
+      <article class="card care reveal">
+        <h3>Extras</h3>
+        <p>$100 per extra page. Features start at $150: donation or booking forms, photo galleries, event calendars and video. Every extra gets a fixed price before we start.</p>
       </article>
     </div>
   </section>
@@ -717,7 +734,7 @@ textarea{min-height:140px;resize:vertical}
         <div class="steps-line" aria-hidden="true"><i></i></div>
         <ol class="steps">
           <li class="reveal"><h3>Get a free teardown</h3><p>Send us your current site. You get one page with three fixes.</p></li>
-          <li class="reveal"><h3>Pick a package</h3><p>Launch, plus any extras. Every price is fixed before work starts.</p></li>
+          <li class="reveal"><h3>Pick a package</h3><p>Website or All-in-one, plus any extras. Every price is fixed before work starts.</p></li>
           <li class="reveal"><h3>Send your stuff</h3><p>Logo, photos, colors and the words you already use. Work starts when they arrive.</p></li>
           <li class="reveal"><h3>Approve it</h3><p>You see the whole site first. Nothing goes live until you say so.</p></li>
           <li class="reveal"><h3>Go live</h3><p>Add a care plan and we keep it fresh, safe and backed up.</p></li>
@@ -744,7 +761,8 @@ textarea{min-height:140px;resize:vertical}
       </div>
       <div class="faq">
         <details class="reveal" open><summary>Do I own my website?</summary><p>Yes, from day one.</p></details>
-        <details class="reveal"><summary>Is there a contract?</summary><p>Launch is a one-time price. Care plans are month to month.</p></details>
+        <details class="reveal"><summary>Is there a contract?</summary><p>The site is a one-time price. Monthly plans are month to month.</p></details>
+        <details class="reveal"><summary>Do you mark up hosting or email?</summary><p>No. Your domain, hosting and email are billed at whatever the provider charges, whether that’s GoDaddy, Cloudflare or another host. You’ll see each cost in your quote before you sign. You pay us for the work of managing them, through your monthly plan.</p></details>
         <details class="reveal"><summary>Will my site have yo momma jokes on it?</summary><p>No. We keep the jokes for ourselves. Your site sounds like you.</p></details>
         <details class="reveal"><summary>Can my site move like this one?</summary><p>If it suits your brand, yes. Every animation here is something we can build for you, and we keep it calm for visitors who turn motion off.</p></details>
         <details class="reveal"><summary>I don't have a logo or good photos.</summary><p>We build around the logo, photos and colors you already have. We don't make logos or take photos yet, so tell us what you've got and we'll start there.</p></details>
@@ -845,14 +863,15 @@ textarea{min-height:140px;resize:vertical}
   /* Rotating tagline word */
   var rot = document.getElementById("rotator");
   if (rot && !reduce) {
-    var words = rot.querySelectorAll("span"), i = 0;
+    var words = rot.querySelectorAll("span"), subs = document.querySelectorAll("#rot-sub span"), i = 0;
     setInterval(function () {
       if (document.hidden) return;
-      var cur = words[i]; i = (i + 1) % words.length; var nxt = words[i];
+      var cur = words[i], curS = subs[i]; i = (i + 1) % words.length; var nxt = words[i], nxtS = subs[i];
       cur.classList.remove("on"); cur.classList.add("off");
       nxt.classList.remove("off"); nxt.classList.add("on");
+      if (curS) curS.classList.remove("on"); if (nxtS) nxtS.classList.add("on");
       setTimeout(function(){ cur.classList.remove("off"); }, 500);
-    }, 2400);
+    }, 3200);
   }
 
   /* Before / after slider */
