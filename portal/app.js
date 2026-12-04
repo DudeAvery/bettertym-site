@@ -8,7 +8,7 @@ const CFG = Object.assign({
 }, window.BT_CONFIG || {});
 
 // Filled in with the release's commit when the site is built, so Account can show which version is running.
-const BUILD = "05c1e15";
+const BUILD = "2d8388a";
 window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];
@@ -1258,10 +1258,11 @@ async function account() {
     reqs.length ? h("ul", { class: "list card", style: "margin-top:16px" }, reqs.map((r) => h("li", {}, h("div", { class: "item" },
       h("span", { class: "grow" }, h("span", { class: "sub" }, r.body), h("span", { class: "when" }, fmtWhen(r.created_at))),
       h("span", { class: `pill ${r.status === "done" ? "ok" : ""}` }, { open: "Waiting", in_progress: "In progress", done: "Done" }[r.status]))))) : null,
-    members ? [h("h2", {}, "Team"), h("a", { class: "card stat", href: "#/team" },
-      h("span", { class: "row", style: "justify-content:space-between" }, h("span", {}, h("b", { style: "display:inline;font-size:28px" }, members.length), " ",
-        members.length === 1 ? "person can sign in" : "people can sign in"), h("span", { class: "btn small" }, "Manage team")),
-      h("span", {}, "Add your staff, choose what each person can do, see recent changes."))] : null,
+    members ? [h("h2", {}, "Team"), h("div", { class: "card team-card" },
+      h("div", { class: "spread" },
+        h("div", {}, h("p", { class: "team-count" }, h("b", {}, members.length), members.length === 1 ? " person can sign in" : " people can sign in"),
+          h("p", { class: "muted small" }, "Add your staff, choose what each person can do, see recent changes.")),
+        h("a", { class: "btn small", href: "#/team" }, "Manage team")))] : null,
     h("h2", {}, "Email reminders"),
     remindersCard(siteRow),
     h("h2", {}, "This device"),

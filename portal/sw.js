@@ -2,7 +2,7 @@
 // The portal's own files are checked with the server every time they load (a quick
 // "nothing changed" when they're current) and come from this cache only when offline.
 // Sign-in, leads and site words never touch this cache.
-const VERSION = "bt-portal-8";
+const VERSION = "bt-portal-9";
 const SHELL = ["./", "index.html", "app.css", "app.js", "render.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
 // Versions from before the app could reload itself after an update.
 const OLD_APPS = ["bt-portal-1", "bt-portal-2"];  // later versions reload themselves
