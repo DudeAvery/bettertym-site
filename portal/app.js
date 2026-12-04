@@ -8,7 +8,7 @@ const CFG = Object.assign({
 }, window.BT_CONFIG || {});
 
 // Filled in with the release's commit when the site is built, so Account can show which version is running.
-const BUILD = "cef1136";
+const BUILD = "0ac64da";
 window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];
@@ -96,7 +96,11 @@ async function authPost(path, body, token) {
     body: JSON.stringify(body),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.msg || j.error_description || j.message || "That didn't work.");
+  if (!r.ok) {
+    const e = new Error(j.msg || j.error_description || j.message || "That didn't work.");
+    e.status = r.status;
+    throw e;
+  }
   return j;
 }
 function keep(j) {
@@ -224,6 +228,36 @@ function showSignIn(note) {
   h("div", { class: "field" }, h("label", { class: "label", for: "email" }, "Your email"), email),
   err, btn));
 }
+function codeError(x) {
+  if (x.status === 403 || x.status === 400 || x.status === 401) return "That code has already been used or has expired. Each code works once, and a newer email replaces it. Tap “Send a new code” and use the newest one.";
+  if (x.status === 429) return "Too many tries. Wait a minute, then try again.";
+  if (!x.status) return "Can't reach the portal. Check your connection and try again.";
+  return x.message;
+}
+
+// Opened from the button in a sign-in email. Ask first: signing in uses up the code, and
+// email security scanners that open links shouldn't be able to use it before the person does.
+function confirmLink(tokenHash, type) {
+  const btn = h("button", { class: "btn big", type: "button" }, "Sign in on this device");
+  const err = h("span", { class: "err", role: "alert" });
+  btn.addEventListener("click", async () => {
+    btn.disabled = true; btn.textContent = "Signing you in…"; err.textContent = "";
+    try { keep(await authPost("verify", { type, token_hash: tokenHash })); await start(); }
+    catch (x) {
+      if (x.status === 403 || x.status === 400 || x.status === 401) return showSignIn("That sign-in link has already been used or has expired. Ask for a new code below.");
+      err.textContent = codeError(x);
+      btn.disabled = false; btn.textContent = "Sign in on this device";
+    }
+  });
+  page(h("div", { class: "signin" },
+    h("span", { class: "logo", "aria-hidden": "true" }, "BT"),
+    h("h1", {}, "Sign in here?"),
+    h("p", { class: "lede" }, "This signs you in to the Better Tym Portal in this browser."),
+    err, btn,
+    h("p", { class: "muted small" }, "Using the portal app on your phone's home screen? Don't tap this. Open the app and type the code from the email there instead, because each code works only once.")));
+  btn.focus();
+}
+
 function showCode(email) {
   const code = h("input", { id: "code", class: "code-input", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "8", pattern: "[0-9]*", required: true });
   const err = h("span", { class: "err", role: "alert" });
@@ -237,14 +271,14 @@ function showCode(email) {
       btn.disabled = true; btn.textContent = "Checking…"; err.textContent = "";
       try { keep(await authPost("verify", { type: "email", email, token: v })); await start(); }
       catch (x) {
-        err.textContent = x instanceof AuthError ? x.message : "That code didn't work. Check it, or ask for a new one.";
+        err.textContent = codeError(x);
         btn.disabled = false; btn.textContent = "Sign in";
       }
     },
   },
   h("span", { class: "logo", "aria-hidden": "true" }, "BT"),
   h("h1", {}, "Check your email"),
-  h("p", { class: "lede" }, `We sent a code to ${email}. It works for one hour. You can also tap the button in the email.`),
+  h("p", { class: "lede" }, `We sent a code to ${email}. Type it here. Each code works once, within an hour, and a newer email replaces it.`),
   h("div", { class: "field" }, h("label", { class: "label", for: "code" }, "Sign-in code"), code),
   err, btn,
   h("p", { class: "row" },
@@ -1084,9 +1118,16 @@ function staffOnly() {
 async function admin() {
   if (staffOnly()) return;
   page(h("h1", {}, "Admin"), h("p", { class: "loading" }, "Loading…"));
-  const rows = await db.rpc("admin_overview");
+  const [rows, health] = await Promise.all([db.rpc("admin_overview"), db.rpc("admin_health").catch(() => null)]);
+  const down = (health || []).filter((x) => !x.ok);
   page(h("h1", {}, "Admin"),
+    down.length ? banner(`${down.length === 1 ? "Something is" : `${down.length} things are`} down: ${down.map((x) => x.label).join(", ")}. Details under Health.`, "bad") : null,
     h("nav", { class: "filters" }, h("a", { href: "#/admin/requests" }, "Requests"), h("a", { href: "#/admin/activity" }, "Activity"), h("a", { href: "#/admin/invite" }, "Invite someone")),
+    h("h2", {}, "Health"),
+    health && health.length ? h("ul", { class: "list card" }, health.map((x) => h("li", {}, h("div", { class: "item" },
+      h("span", { class: "grow" }, h("span", { class: "title" }, x.label), h("span", { class: "sub" }, x.ok ? `Working, checked ${fmtWhen(x.checked_at)}` : `${x.detail} Down since ${fmtWhen(x.changed_at)}.`)),
+      h("span", { class: `pill ${x.ok ? "ok" : "bad"}` }, x.ok ? "Up" : "Down")))))
+      : h("p", { class: "card muted" }, health ? "No checks have run yet. The first runs within the hour." : "The health check isn't set up yet."),
     h("h2", {}, "Clients"),
     h("div", { class: "card", style: "overflow-x:auto" }, h("table", { class: "simple" },
       h("thead", {}, h("tr", {}, ["Site", "New leads", "Open requests", "Last publish", "People"].map((t) => h("th", { scope: "col" }, t)))),
@@ -1248,10 +1289,9 @@ async function boot() {
   window.addEventListener("hashchange", () => session && route());
   const hp = new URLSearchParams(location.hash.slice(1));
   if (hp.get("token_hash")) {
-    page(h("p", { class: "loading" }, "Signing you in…"));
     history.replaceState(null, "", location.pathname + "#/");
-    try { keep(await authPost("verify", { type: hp.get("type") || "magiclink", token_hash: hp.get("token_hash") })); }
-    catch { return showSignIn("That sign-in link has expired or was already used. Ask for a new code below."); }
+    // Already signed in here: leave the code unused, so it still works in the phone app.
+    if (!session) return confirmLink(hp.get("token_hash"), hp.get("type") || "magiclink");
   }
   if (!session) return showSignIn();
   try { await start(); }
