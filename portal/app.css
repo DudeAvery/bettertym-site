@@ -169,3 +169,28 @@ table.simple th,table.simple td{text-align:left;padding:10px 8px;border-top:1px 
 table.simple th{font-size:13px;color:var(--muted);border-top:0}
 @media (min-width:900px){main{padding-top:32px}h1{font-size:42px}.tabs{justify-content:center}.tabs a{flex:0 0 120px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Phase 2: team, import, reminders, delete on request */
+.danger-zone{margin:28px 0 0;padding-top:12px;border-top:1px dashed var(--line)}
+.linkbtn.danger-link{color:var(--alert)}
+.help-inline{display:block;font-weight:400;color:var(--muted);font-size:14px}
+.check:has(.help-inline){align-items:flex-start}
+.check:has(.help-inline) input{margin-top:2px;flex:none}
+details.card>summary{cursor:pointer;font-weight:700}
+.tips{margin:10px 0 0;padding-left:18px}
+.tips li{margin:0 0 6px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:120px;padding:18px;border:2px dashed var(--line);border-radius:var(--radius);text-align:center;cursor:pointer;background:var(--bg)}
+.drop b{color:var(--cobalt);font-size:18px}
+.drop.over,.drop:focus-within{border-color:var(--cobalt);background:color-mix(in srgb,var(--cobalt) 6%,var(--bg))}
+.map-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin:0 0 14px}
+.map-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:8px}
+.map-card.unsure{border-color:#E8C55B;box-shadow:0 0 0 2px #FFF4CC}
+.map-title{font-weight:700;overflow-wrap:anywhere}
+.map-samples{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted);min-height:20px}
+.map-samples span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-card select{min-height:42px;padding:8px 10px}
+.progress{width:100%;height:14px;accent-color:var(--cobalt)}
+.member-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.member-tools select{width:auto;min-height:40px;padding:6px 8px;font-size:14px}
+@media (max-width:520px){.item.member{flex-wrap:wrap}.member-tools{width:100%;justify-content:space-between}}
+button.back{border:0;background:none;padding:0;cursor:pointer;color:var(--cobalt);font-size:16px;text-decoration:none}

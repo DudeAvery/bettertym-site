@@ -1,5 +1,6 @@
 // Better Tym form endpoint: every client site's forms post here.
-// Checks for spam, saves the lead and contact, emails the client, and sends lead alerts to their devices.
+// Checks for spam, saves the lead and contact, emails the client, sends lead alerts to their devices,
+// and (if the client has it on) thanks the visitor by email.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -152,18 +153,23 @@ Deno.serve(async (req) => {
 
   if (!spam) {
     await sendAlert(site, lead, extra);
-    // Phone and computer alerts. Finishes after the visitor has their answer.
-    const alerts = fetch(`${SUPABASE_URL}/functions/v1/push`, {
+    // Phone and computer alerts, and the thank-you email to the visitor (if this client has it on).
+    // Both finish after the visitor has their answer.
+    const call = (fn: string, payload: Record<string, unknown>) => fetch(`${SUPABASE_URL}/functions/v1/${fn}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: JSON.stringify(payload),
+    }).then(async (r) => { if (!r.ok) console.error(`${fn} failed`, r.status, await r.text()); })
+      .catch((e) => console.error(`${fn} failed`, e));
+    const after = Promise.all([
+      call("push", {
         action: "lead", site_id: site.id, lead_id: saved?.[0]?.lead_id,
         name: lead.name, email: lead.email, phone: lead.phone, message: lead.message,
       }),
-    }).then(async (r) => { if (!r.ok) console.error("lead alert failed", r.status, await r.text()); })
-      .catch((e) => console.error("lead alert failed", e));
+      lead.email ? call("mail", { action: "thanks", site_id: site.id, name: lead.name, email: lead.email }) : null,
+    ]);
     const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-    if (runtime?.waitUntil) runtime.waitUntil(alerts); else await alerts;
+    if (runtime?.waitUntil) runtime.waitUntil(after); else await after;
   }
   return reply({ success: true }, 200, origin); // spam gets the same answer, so bots learn nothing
 });

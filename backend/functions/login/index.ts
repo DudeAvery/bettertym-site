@@ -25,11 +25,27 @@ const reply = (body: unknown, status: number, origin: string) =>
   new Response(JSON.stringify(body), { status, headers: headers(origin) });
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-async function sendCode(email: string, code: string, link: string, firstTime: boolean) {
+type Invite = { site: string; role: string; by: string };
+const CAN: Record<string, string> = {
+  owner: "update the website, see your leads and manage your team",
+  editor: "update the website and see your leads",
+  leads: "see and follow up on website leads and customers",
+  viewer: "see website leads and customers",
+};
+function inviteIntro(invites: Invite[], firstTime: boolean) {
+  if (!invites.length) {
+    return firstTime ? "You've been invited to the Better Tym Portal, where you can update your website and see your leads."
+      : "Here's your code for the Better Tym Portal.";
+  }
+  const sites = [...new Set(invites.map((i) => i.site))];
+  const by = invites.find((i) => i.by)?.by;
+  const names = sites.length > 1 ? `${sites.slice(0, -1).join(", ")} and ${sites.at(-1)}` : sites[0];
+  return `${by ? `${by} added you` : "You've been added"} to ${names} on the Better Tym Portal, where you can ${CAN[invites[0].role] ?? CAN.viewer}.`;
+}
+
+async function sendCode(email: string, code: string, link: string, firstTime: boolean, invites: Invite[]) {
   if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY is not set");
-  const intro = firstTime
-    ? "You've been invited to the Better Tym Portal, where you can update your website and see your leads."
-    : "Here's your code for the Better Tym Portal.";
+  const intro = inviteIntro(invites, firstTime);
   const text = `${intro}\n\nYour sign-in code: ${code}\n\nIn the portal app on your phone: type this code there.\n\nOn a computer or in a browser: open this link instead:\n${link}\n\nUse one or the other: each code works once, within an hour, and asking for a new code replaces this one. If you didn't ask for this, you can ignore this email.`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#11151F;max-width:480px">
 <p>${esc(intro)}</p>
@@ -43,7 +59,7 @@ async function sendCode(email: string, code: string, link: string, firstTime: bo
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [email], subject: `Your Better Tym sign-in code: ${code}`, text, html }),
+    body: JSON.stringify({ from: FROM, to: [email], subject: invites.length ? `You're invited to the ${invites[0].site} portal (code ${code})` : `Your Better Tym sign-in code: ${code}`, text, html }),
   });
   if (!r.ok) throw new Error(`email failed ${r.status} ${await r.text()}`);
 }
@@ -76,6 +92,18 @@ Deno.serve(async (req) => {
       userId = created.user.id;
       firstTime = true;
     }
+    // Who invited them and to what, for the email, before the invites are used up.
+    const { data: pending } = await db.from("invites").select("role, invited_by, sites(name)").eq("email", email).is("used_at", null).not("site_id", "is", null);
+    const invites: Invite[] = [];
+    for (const i of pending ?? []) {
+      let by = "";
+      if (i.invited_by && i.invited_by !== userId) {
+        const { data } = await db.auth.admin.getUserById(i.invited_by);
+        by = data.user?.email ?? "";
+      }
+      const site = (i.sites as { name?: string } | null)?.name;
+      if (site) invites.push({ site, role: i.role, by });
+    }
     await db.rpc("portal_accept_invites", { p_user: userId, p_email: email });
     const { data: hasAccess } = await db.rpc("portal_has_access", { p_user: userId });
     if (!hasAccess) return reply({ success: true, message: SENT }, 200, origin);
@@ -83,7 +111,7 @@ Deno.serve(async (req) => {
     const { data: link, error } = await db.auth.admin.generateLink({ type: "magiclink", email });
     if (error || !link?.properties) throw error ?? new Error("could not make a link");
     const url = `${PORTAL_URL}#token_hash=${encodeURIComponent(link.properties.hashed_token)}&type=magiclink`;
-    await sendCode(email, link.properties.email_otp, url, firstTime);
+    await sendCode(email, link.properties.email_otp, url, firstTime, invites);
     return reply({ success: true, message: SENT }, 200, origin);
   } catch (e) {
     console.error("login failed", e);
