@@ -10,6 +10,7 @@ It is not part of the website: `build.py` never copies it into `dist/`.
 |---|---|---|
 | `form` | Every client site's contact form posts here. Spam checks (hidden field, optional Turnstile, 30-per-10-minutes flood limit), saves the lead and contact, emails the client. | `RESEND_API_KEY`, optional `TURNSTILE_SECRET_KEY`, `ALERT_FROM_ADDRESS` |
 | `login` | Emails an invited person a sign-in code and one-tap link. Uninvited addresses get the same answer and no email. 5 codes per address per hour. | `RESEND_API_KEY`, optional `LOGIN_FROM_ADDRESS`, `PORTAL_URL` |
+| `health` | Hourly check of the form service, the portal and every client site. Records results for the Admin screen and emails Better Tym when something goes down or comes back. Waiting for its hourly schedule to be approved. | `RESEND_API_KEY`, optional `HEALTH_ALERT_TO` (defaults to dude@bettertym.com) |
 | `content` | Loads a site's editable content for the portal, checks edits against `content/fields.yml`, publishes them to GitHub as one commit, lists and restores past versions. | `GITHUB_TOKEN` (fine-grained, Contents read and write on the site's repo) |
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase automatically.
@@ -27,6 +28,7 @@ supabase functions deploy content --no-verify-jwt --project-ref zrwveutuuikapjsp
 - `portal_core`: sites, staff, site members, contacts, leads, contact notes, publishes, requests. Row-level rules so a client only ever sees their own site. Only the `form` function can save leads.
 - `portal_access`: invites, sign-in rate limit, the functions the `login` service uses, and `my_sites` / `my_access` for the portal.
 - `admin_overview`: the Better Tym admin screen's per-site counts.
+- `db_tuneup`: an index for every foreign key, a primary key on the sign-in log, and staff rules split by action so they don't overlap the read rules.
 - `crm_profiles`: customer profiles. Notes record who wrote them, only a note's words can be edited, and `crm_contacts` lists a site's customers with search, status and follow-up filters and message counts.
 
 ## Adding a client site

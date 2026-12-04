@@ -30,13 +30,15 @@ async function sendCode(email: string, code: string, link: string, firstTime: bo
   const intro = firstTime
     ? "You've been invited to the Better Tym Portal, where you can update your website and see your leads."
     : "Here's your code for the Better Tym Portal.";
-  const text = `${intro}\n\nYour sign-in code: ${code}\n\nOr open this link on the device you're signing in on:\n${link}\n\nThe code and link work for one hour. If you didn't ask for this, you can ignore this email.`;
+  const text = `${intro}\n\nYour sign-in code: ${code}\n\nIn the portal app on your phone: type this code there.\n\nOn a computer or in a browser: open this link instead:\n${link}\n\nUse one or the other: each code works once, within an hour, and asking for a new code replaces this one. If you didn't ask for this, you can ignore this email.`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#11151F;max-width:480px">
 <p>${esc(intro)}</p>
 <p style="margin:24px 0 8px">Your sign-in code:</p>
-<p style="font-size:34px;font-weight:700;letter-spacing:6px;margin:0 0 24px">${esc(code)}</p>
-<p><a href="${esc(link)}" style="display:inline-block;background:#11151F;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">Sign in</a></p>
-<p style="font-size:13px;color:#666">The code and button work for one hour. On a phone with the portal on your home screen, type the code in the app rather than tapping the button. If you didn't ask for this, you can ignore this email.</p>
+<p style="font-size:34px;font-weight:700;letter-spacing:6px;margin:0 0 8px">${esc(code)}</p>
+<p style="margin:0 0 24px;color:#444">In the portal app on your phone: type this code there.</p>
+<p style="margin:0 0 8px;color:#444">On a computer or in a browser:</p>
+<p><a href="${esc(link)}" style="display:inline-block;background:#11151F;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">Sign in on this device</a></p>
+<p style="font-size:13px;color:#666">Use one or the other: each code works once, within an hour, and asking for a new code replaces this one. If you didn't ask for this, you can ignore this email.</p>
 </div>`;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
