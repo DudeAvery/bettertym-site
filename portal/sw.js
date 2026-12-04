@@ -1,7 +1,7 @@
 // Lets the portal open quickly and work on a weak connection.
 // App files come from the cache and refresh in the background; everything else
 // (sign-in, leads, site words) always goes to the network.
-const VERSION = "bt-portal-1";
+const VERSION = "bt-portal-2";
 const SHELL = ["./", "index.html", "app.css", "app.js", "render.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

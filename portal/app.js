@@ -255,7 +255,7 @@ function noSite() {
 async function home() {
   if (!state.site) return noSite();
   const s = state.site;
-  const leadsBox = h("b", {}, "…"), lastBox = h("span", {}, "…"), reqBox = h("b", {}, "…");
+  const leadsBox = h("b", {}, "…"), lastBox = h("span", {}, "…"), reqBox = h("b", {}, "…"), dueBox = h("b", {}, "…");
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   page(
     h("h1", {}, s.name),
@@ -264,14 +264,17 @@ async function home() {
     canEdit() ? h("p", {}, h("a", { class: "btn big", href: "#/edit" }, "Edit my site")) : null,
     h("div", { class: "grid" },
       h("a", { class: "card stat", href: "#/leads" }, leadsBox, h("span", {}, "New leads")),
+      h("a", { class: "card stat", href: "#/customers?f=due" }, dueBox, h("span", {}, "Follow-ups due")),
       h("a", { class: "card stat", href: "#/account" }, reqBox, h("span", {}, "Open requests to Better Tym")),
       h("a", { class: "card stat", href: "#/history" }, h("span", { class: "muted small" }, "Last change"), h("div", {}, lastBox))),
     standalone ? null : installCard());
-  const [leads, last, reqs] = await Promise.all([
+  const [leads, last, reqs, due] = await Promise.all([
     db.get(`leads?select=id&site_id=eq.${s.id}&handled=eq.false&is_spam=eq.false&limit=100`).catch(() => null),
     db.get(`publishes?select=summary,created_at,user_email&site_id=eq.${s.id}&order=created_at.desc&limit=1`).catch(() => null),
     db.get(`requests?select=id&site_id=eq.${s.id}&status=neq.done`).catch(() => null),
+    db.rpc("crm_contacts", { p_site: s.id, p_filter: "due", p_today: todayISO(), p_limit: 1 }).catch(() => null),
   ]);
+  dueBox.textContent = due ? (due[0] ? Number(due[0].total) : 0) : "–";
   leadsBox.textContent = leads ? leads.length : "–";
   reqBox.textContent = reqs ? reqs.length : "–";
   lastBox.textContent = last && last[0] ? `${last[0].summary} (${fmtWhen(last[0].created_at)})` : "Nothing published from the portal yet.";
@@ -769,6 +772,8 @@ async function lead(id) {
     h("div", { class: "card" }, h("dl", { class: "kv" }, rows.filter(([, v]) => v).map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))),
     l.message ? h("div", { class: "card" }, h("h3", {}, "Message"), h("p", { class: "message" }, l.message)) : null,
     others.length > 1 ? h("p", { class: "muted small" }, `${others.length} messages from this person so far.`) : null,
+    l.contact_id ? h("p", {}, h("a", { class: "btn ghost small", href: `#/customer/${l.contact_id}` }, "Open customer profile →"))
+      : !l.is_spam && canEdit() ? h("p", {}, h("button", { class: "btn ghost small", type: "button", onclick: () => saveAsCustomer(l) }, "Save as a customer")) : null,
     h("div", { class: "row" },
       l.email ? h("a", { class: "btn", href: `mailto:${l.email}?subject=${encodeURIComponent(`Re: your message to ${site.name}`)}` }, "Reply by email") : null,
       l.phone ? h("a", { class: "btn ghost", href: `tel:${l.phone.replace(/[^\d+]/g, "")}` }, "Call") : null),
@@ -777,6 +782,248 @@ async function lead(id) {
         : h("button", { class: "btn ghost small", onclick: () => set({ handled: true }, "Marked handled.") }, "Mark handled"),
       l.is_spam ? h("button", { class: "btn ghost small", onclick: () => set({ is_spam: false }, "Moved back to leads.") }, "Not spam")
         : h("button", { class: "btn ghost small", onclick: () => set({ is_spam: true }, "Moved to spam.") }, "This is spam")) : null);
+}
+
+// ---------- customers (the mini CRM) ----------
+const STATUSES = [["new", "New"], ["contacted", "Contacted"], ["customer", "Customer"], ["not_a_fit", "Not a fit"]];
+const statusName = (s) => (STATUSES.find(([k]) => k === s) || [s, s])[1];
+const statusPill = (s) => h("span", { class: `pill ${s === "customer" ? "ok" : s === "new" ? "new" : ""}` }, statusName(s));
+const who = (c) => c.name || c.email || c.phone || "No name";
+const digitsOf = (p) => String(p || "").replace(/[^\d+]/g, "");
+function todayISO(plusDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + plusDays);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function fmtDay(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString([], { month: "short", day: "numeric", year: y === new Date().getFullYear() ? undefined : "numeric" });
+}
+function followPill(iso) {
+  if (!iso) return null;
+  const t = todayISO();
+  return h("span", { class: `pill ${iso <= t ? "warn" : ""}` }, iso < t ? `Overdue since ${fmtDay(iso)}` : iso === t ? "Follow up today" : `Follow up ${fmtDay(iso)}`);
+}
+const crmError = (e) => (e.status === 409 || /duplicate key|contacts_site_email/i.test(e.message) ? "Another customer already has that email address." : e.message);
+const fieldBox = (id, label, input, help) => h("div", { class: "field" }, h("label", { class: "label", for: id }, label), help ? h("span", { class: "help", id: `${id}-help` }, help) : null, input);
+function cleanContact(name, email, phone) {
+  const c = { name: name.trim() || null, email: email.trim().toLowerCase() || null, phone: phone.trim() || null };
+  if (!c.name && !c.email && !c.phone) return [null, "Add a name, email or phone number."];
+  if (c.email && !EMAIL_RE.test(c.email)) return [null, "That email address doesn't look right."];
+  if (c.name && c.name.length > 200) return [null, "That name is too long."];
+  if (c.phone && c.phone.length > 50) return [null, "That phone number is too long."];
+  return [c, null];
+}
+
+const CUST_FILTERS = [["all", "All"], ["due", "Follow-ups due"], ["new", "New"], ["contacted", "Contacted"], ["customer", "Customers"], ["not_a_fit", "Not a fit"]];
+function customersHref(f, q) {
+  const n = new URLSearchParams();
+  if (f && f !== "all") n.set("f", f);
+  if (q) n.set("q", q);
+  const s = n.toString();
+  return `#/customers${s ? `?${s}` : ""}`;
+}
+async function customers(qs) {
+  if (!state.site) return noSite();
+  const s = state.site;
+  const p = new URLSearchParams(qs || "");
+  const filter = CUST_FILTERS.some(([k]) => k === p.get("f")) ? p.get("f") : "all";
+  const words = (p.get("q") || "").trim().slice(0, 100);
+  const search = h("input", { type: "search", id: "cust-q", value: words, placeholder: "Name, email or phone", autocomplete: "off", enterkeyhint: "search", maxlength: "100" });
+  const list = h("ul", { class: "list card" });
+  const count = h("p", { class: "muted small", role: "status" }, "Loading…");
+  const more = h("button", { class: "btn ghost small", type: "button", hidden: true }, "Show more");
+  const row = (c) => h("li", {}, h("a", { class: "item", href: `#/customer/${c.id}` },
+    h("span", { class: "grow" },
+      h("span", { class: "title" }, who(c)),
+      h("span", { class: "sub" }, c.email, c.email && c.phone ? " · " : null, c.phone ? h("span", { class: "nowrap" }, c.phone) : null),
+      h("span", { class: "tags" }, statusPill(c.status), followPill(c.follow_up_on), (c.tags || []).slice(0, 3).map((t) => h("span", { class: "tag" }, t)))),
+    h("span", { class: "when" }, fmtWhen(c.last_message_at || c.updated_at))));
+  page(
+    h("div", { class: "spread" }, h("h1", {}, "Customers"), canEdit() ? h("a", { class: "btn small", href: "#/customer/new" }, "+ Add") : null),
+    h("p", { class: "lede" }, "Everyone who's filled in a form on your site, plus anyone you add."),
+    h("form", { class: "search", role: "search", onsubmit: (e) => { e.preventDefault(); location.hash = customersHref(filter, search.value.trim()); } },
+      h("label", { class: "sr-only", for: "cust-q" }, "Search customers"), search, h("button", { class: "btn small", type: "submit" }, "Search")),
+    h("nav", { class: "filters", "aria-label": "Show" }, CUST_FILTERS.map(([k, label]) => h("a", { href: customersHref(k, words), "aria-current": String(k === filter) }, label))),
+    count, list, more);
+  let offset = 0, total = 0;
+  async function load() {
+    more.disabled = true;
+    const rows = await db.rpc("crm_contacts", { p_site: s.id, p_search: words || null, p_filter: filter, p_today: todayISO(), p_limit: 50, p_offset: offset });
+    if (rows.length) total = Number(rows[0].total);
+    list.append(...rows.map(row));
+    offset += rows.length;
+    more.hidden = offset >= total;
+    more.disabled = false;
+    count.textContent = total ? `${total} ${total === 1 ? "person" : "people"}${words ? ` matching “${words}”` : ""}` : "";
+    if (!offset) {
+      list.hidden = true;
+      count.textContent = words ? `No one matches “${words}”.`
+        : { due: "No follow-ups due. You're all caught up.", all: "No customers yet. They'll show up here when someone fills in a form on your site." }[filter] || "No one with that status right now.";
+      count.className = "card muted";
+    }
+  }
+  more.addEventListener("click", () => load().catch((e) => toast(e.message, true)));
+  await load();
+}
+
+async function newCustomer() {
+  if (!state.site) return noSite();
+  if (!canEdit()) { location.hash = "#/customers"; return; }
+  const s = state.site;
+  const name = h("input", { type: "text", id: "c-name", autocomplete: "off", maxlength: "200" });
+  const email = h("input", { type: "email", id: "c-email", autocomplete: "off", maxlength: "320" });
+  const phone = h("input", { type: "tel", id: "c-phone", autocomplete: "off", maxlength: "50" });
+  const save = h("button", { class: "btn", type: "submit" }, "Add customer");
+  page(back("#/customers", "Customers"), h("h1", {}, "Add a customer"),
+    h("p", { class: "lede" }, "For someone who called, walked in or emailed you directly."),
+    h("form", {
+      class: "card form-grid",
+      novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const [c, problem] = cleanContact(name.value, email.value, phone.value);
+        if (problem) return toast(problem, true);
+        save.disabled = true;
+        try {
+          const [made] = await db.post("contacts", { site_id: s.id, ...c });
+          toast("Customer added.");
+          location.hash = `#/customer/${made.id}`;
+        } catch (x) { toast(crmError(x), true); save.disabled = false; }
+      },
+    }, fieldBox("c-name", "Name", name), fieldBox("c-email", "Email", email), fieldBox("c-phone", "Phone", phone), save));
+  name.focus();
+}
+
+async function customer(id) {
+  if (!state.site) return noSite();
+  const s = state.site;
+  const [c] = await db.get(`contacts?select=*&id=eq.${encodeURIComponent(id)}&site_id=eq.${s.id}`);
+  if (!c) return page(back("#/customers", "Customers"), banner("That customer isn't here anymore.", "bad"));
+  const [notes, msgs] = await Promise.all([
+    db.get(`contact_notes?select=id,body,author_id,author_email,created_at&contact_id=eq.${c.id}&order=created_at.desc&limit=200`),
+    db.get(`leads?select=id,form,message,created_at,handled,is_spam&contact_id=eq.${c.id}&order=created_at.desc&limit=100`),
+  ]);
+  const can = canEdit();
+  const reload = () => customer(id);
+
+  // Details: a form for people who can edit, a plain list for view-only logins
+  let details;
+  if (can) {
+    const name = h("input", { type: "text", id: "c-name", value: c.name || "", maxlength: "200", autocomplete: "off" });
+    const email = h("input", { type: "email", id: "c-email", value: c.email || "", maxlength: "320", autocomplete: "off" });
+    const phone = h("input", { type: "tel", id: "c-phone", value: c.phone || "", maxlength: "50", autocomplete: "off" });
+    const status = h("select", { id: "c-status" }, STATUSES.map(([k, label]) => h("option", { value: k, selected: k === c.status }, label)));
+    const follow = h("input", { type: "date", id: "c-follow", value: c.follow_up_on || "", "aria-describedby": "c-follow-help" });
+    const tags = h("input", { type: "text", id: "c-tags", value: (c.tags || []).join(", "), maxlength: "400", autocomplete: "off", "aria-describedby": "c-tags-help" });
+    const pick = (days) => h("button", { class: "btn ghost small", type: "button", onclick: () => { follow.value = days == null ? "" : todayISO(days); } },
+      days == null ? "Clear" : days === 1 ? "Tomorrow" : days === 7 ? "In a week" : "In a month");
+    const save = h("button", { class: "btn", type: "submit" }, "Save changes");
+    details = h("form", {
+      class: "card form-grid",
+      novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const [base, problem] = cleanContact(name.value, email.value, phone.value);
+        if (problem) return toast(problem, true);
+        const tagList = [...new Set(tags.value.split(",").map((t) => t.trim()).filter(Boolean))];
+        if (tagList.length > 20) return toast("Use 20 tags or fewer.", true);
+        if (tagList.some((t) => t.length > 30)) return toast("Keep each tag under 30 characters.", true);
+        const next = { ...base, status: status.value, follow_up_on: follow.value || null, tags: tagList };
+        const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => !same(v, k === "tags" ? c.tags || [] : c[k] ?? null)));
+        if (!Object.keys(patch).length) return toast("Nothing has changed.");
+        save.disabled = true;
+        try { await db.patch(`contacts?id=eq.${c.id}`, patch); toast("Saved."); reload(); }
+        catch (x) { toast(crmError(x), true); save.disabled = false; }
+      },
+    },
+      h("div", { class: "two" }, fieldBox("c-name", "Name", name), fieldBox("c-status", "Status", status)),
+      h("div", { class: "two" }, fieldBox("c-email", "Email", email), fieldBox("c-phone", "Phone", phone)),
+      fieldBox("c-follow", "Follow up on", h("div", {}, follow, h("div", { class: "quick" }, pick(1), pick(7), pick(30), pick(null))), "Shows up under Follow-ups due on that day."),
+      fieldBox("c-tags", "Tags", tags, "Separate with commas, like: wedding, repeat customer"),
+      save);
+  } else {
+    details = h("div", { class: "card" }, h("dl", { class: "kv" },
+      [["Email", c.email], ["Phone", c.phone], ["Status", statusName(c.status)], ["Follow up on", c.follow_up_on && fmtDay(c.follow_up_on)], ["Tags", (c.tags || []).join(", ")]]
+        .filter(([, v]) => v).map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])));
+  }
+
+  // Notes
+  const noteText = h("textarea", { id: "c-note", rows: 3, maxlength: "5000", placeholder: "Called back, sent a quote, prefers texts…" });
+  const addBtn = h("button", { class: "btn small", type: "submit" }, "Add note");
+  const editNote = (n) => {
+    const box = h("textarea", { id: "edit-note", rows: 5, maxlength: "5000", value: n.body });
+    const d = dialog(h("h2", {}, "Edit note"), h("label", { class: "sr-only", for: "edit-note" }, "Note"), box,
+      h("div", { class: "row", style: "margin-top:12px" },
+        h("button", { class: "btn", onclick: async () => {
+          const body = box.value.trim();
+          if (!body) return toast("A note can't be empty.", true);
+          try { await db.patch(`contact_notes?id=eq.${n.id}`, { body }); d.close(); toast("Note saved."); reload(); } catch (x) { toast(x.message, true); }
+        } }, "Save"),
+        h("button", { class: "btn ghost", onclick: () => d.close() }, "Cancel")));
+    box.focus();
+  };
+  const notesBlock = [
+    can ? h("form", {
+      class: "card",
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const body = noteText.value.trim();
+        if (!body) return toast("Write a note first.", true);
+        addBtn.disabled = true;
+        try { await db.post("contact_notes", { site_id: s.id, contact_id: c.id, body }); toast("Note added."); reload(); }
+        catch (x) { toast(x.message, true); addBtn.disabled = false; }
+      },
+    }, h("label", { class: "label", for: "c-note" }, "Add a note"), noteText, h("p", { class: "row", style: "margin:10px 0 0" }, addBtn)) : null,
+    notes.length ? h("ul", { class: "list card" }, notes.map((n) => h("li", {}, h("div", { class: "note" },
+      h("p", { class: "message" }, n.body),
+      h("div", { class: "spread" },
+        h("span", { class: "muted small" }, `${n.author_email || "Better Tym"} · ${fmtWhen(n.created_at)}`),
+        can && (n.author_id === session.user.id || isStaff()) ? h("span", { class: "row" },
+          h("button", { class: "linkbtn small", type: "button", onclick: () => editNote(n) }, "Edit"),
+          h("button", { class: "linkbtn small", type: "button", onclick: async () => {
+            if (!(await confirmBox("Delete this note?", "It can't be brought back.", "Delete note", true))) return;
+            try { await db.del(`contact_notes?id=eq.${n.id}`); toast("Note deleted."); reload(); } catch (x) { toast(x.message, true); }
+          } }, "Delete")) : null))))) : h("p", { class: "muted" }, "No notes yet."),
+  ];
+
+  // Their messages from the website
+  const real = msgs.filter((m) => !m.is_spam);
+  const msgBlock = real.length ? h("ul", { class: "list card" }, real.map((m) => h("li", {}, h("a", { class: "item", href: `#/lead/${m.id}` },
+    h("span", { class: `dot ${m.handled ? "off" : ""}`, "aria-hidden": "true" }),
+    h("span", { class: "grow" }, h("span", { class: "title" }, m.form && m.form !== "contact" ? `${m.form.charAt(0).toUpperCase()}${m.form.slice(1)} form` : "Contact form"),
+      h("span", { class: "sub" }, m.message || "(no message)")),
+    h("span", { class: "when" }, fmtWhen(m.created_at))))))
+    : h("p", { class: "muted" }, "No website messages yet.");
+
+  page(back("#/customers", "Customers"),
+    h("h1", {}, who(c)),
+    h("p", { class: "tags" }, statusPill(c.status), followPill(c.follow_up_on), h("span", { class: "muted small" }, `Added ${fmtWhen(c.created_at)}`)),
+    h("div", { class: "row", style: "margin:4px 0 8px" },
+      c.email ? h("a", { class: "btn small", href: `mailto:${c.email}?subject=${encodeURIComponent(`Following up from ${s.name}`)}` }, "Email") : null,
+      c.phone ? h("a", { class: "btn ghost small", href: `tel:${digitsOf(c.phone)}` }, "Call") : null,
+      c.phone ? h("a", { class: "btn ghost small", href: `sms:${digitsOf(c.phone)}` }, "Text") : null),
+    h("h2", {}, "Details"), details,
+    h("h2", {}, "Notes"), notesBlock,
+    h("h2", {}, `Website messages${real.length ? ` (${real.length})` : ""}`), msgBlock);
+}
+
+async function saveAsCustomer(l) {
+  const email = (l.email || "").trim().toLowerCase() || null;
+  try {
+    let cid = null;
+    if (email) {
+      const [hit] = await db.get(`contacts?select=id&site_id=eq.${l.site_id}&email=eq.${encodeURIComponent(email)}`);
+      cid = hit?.id || null;
+    }
+    if (!cid) {
+      const [made] = await db.post("contacts", { site_id: l.site_id, name: (l.name || "").trim() || null, email, phone: (l.phone || "").trim() || null });
+      cid = made.id;
+    }
+    await db.patch(`leads?id=eq.${l.id}`, { contact_id: cid });
+    toast("Saved as a customer.");
+    location.hash = `#/customer/${cid}`;
+  } catch (e) { toast(crmError(e), true); }
 }
 
 // ---------- account and Ask Better Tym ----------
@@ -953,6 +1200,9 @@ const routes = [
   [/^#\/history$/, versions],
   [/^#\/leads(?:\?f=(\w+))?$/, leads],
   [/^#\/lead\/([\w-]+)$/, lead],
+  [/^#\/customers(?:\?(.*))?$/, customers],
+  [/^#\/customer\/new$/, newCustomer],
+  [/^#\/customer\/([\w-]+)$/, customer],
   [/^#\/account$/, account],
   [/^#\/admin$/, admin],
   [/^#\/admin\/requests$/, adminRequests],
@@ -962,7 +1212,7 @@ const routes = [
 ];
 function setTab(hash) {
   const tab = hash.startsWith("#/edit") || hash.startsWith("#/preview") || hash.startsWith("#/history") ? "edit"
-    : hash.startsWith("#/lead") ? "leads" : hash.startsWith("#/account") ? "account" : hash.startsWith("#/admin") ? "admin" : "home";
+    : hash.startsWith("#/lead") ? "leads" : hash.startsWith("#/customer") ? "customers" : hash.startsWith("#/account") ? "account" : hash.startsWith("#/admin") ? "admin" : "home";
   document.querySelectorAll(".tabs a").forEach((a) => (a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
 }
 async function route() {

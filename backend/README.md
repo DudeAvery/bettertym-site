@@ -27,6 +27,7 @@ supabase functions deploy content --no-verify-jwt --project-ref zrwveutuuikapjsp
 - `portal_core`: sites, staff, site members, contacts, leads, contact notes, publishes, requests. Row-level rules so a client only ever sees their own site. Only the `form` function can save leads.
 - `portal_access`: invites, sign-in rate limit, the functions the `login` service uses, and `my_sites` / `my_access` for the portal.
 - `admin_overview`: the Better Tym admin screen's per-site counts.
+- `crm_profiles`: customer profiles. Notes record who wrote them, only a note's words can be edited, and `crm_contacts` lists a site's customers with search, status and follow-up filters and message counts.
 
 ## Adding a client site
 
