@@ -195,3 +195,8 @@ details.card>summary{cursor:pointer;font-weight:700}
 @media (max-width:520px){.item.member{flex-wrap:wrap}.member-tools{width:100%;justify-content:space-between}}
 button.back{border:0;background:none;padding:0;cursor:pointer;color:var(--cobalt);font-size:16px;text-decoration:none}
 .when-pair{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.team-card p{margin:0}
+.team-card .team-count{font-weight:600}
+.team-card .team-count b{font:400 28px/1 var(--display);margin-right:4px}
+.team-card .muted{margin-top:4px}
+.team-card .btn{flex:none}
