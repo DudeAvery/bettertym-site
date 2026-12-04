@@ -2,7 +2,7 @@
 // The portal's own files are checked with the server every time they load (a quick
 // "nothing changed" when they're current) and come from this cache only when offline.
 // Sign-in, leads and site words never touch this cache.
-const VERSION = "bt-portal-4";
+const VERSION = "bt-portal-5";
 const SHELL = ["./", "index.html", "app.css", "app.js", "render.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
 // Versions from before the app could reload itself after an update.
 const OLD_APPS = ["bt-portal-1", "bt-portal-2"];  // later versions reload themselves
@@ -57,6 +57,7 @@ self.addEventListener("push", (e) => {
     body: d.body || "",
     tag: d.tag || undefined,
     renotify: Boolean(d.tag),
+    vibrate: d.vibrate || [200, 100, 200, 100, 400],
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     data: { url: d.url || "/portal/#/leads" },

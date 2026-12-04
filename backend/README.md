@@ -32,6 +32,7 @@ supabase functions deploy content --no-verify-jwt --project-ref zrwveutuuikapjsp
 - `db_tuneup`: an index for every foreign key, a primary key on the sign-in log, and staff rules split by action so they don't overlap the read rules.
 - `health_checks`: results table, the once-per-5-minutes guard, `admin_health` for the Admin screen, and the hourly `health-check` schedule.
 - `push_alerts`: per-client switches (`alert_push`, `alert_preview`), `push_subscriptions` (each person's devices; only they can see or remove them), `push_register`, and the service-only helpers the `push` function uses, including the Vault-held keys.
+- `alert_symbol`: per-client symbol at the start of every lead alert (🔔 by default).
 - `crm_profiles`: customer profiles. Notes record who wrote them, only a note's words can be edited, and `crm_contacts` lists a site's customers with search, status and follow-up filters and message counts.
 
 ## Adding a client site

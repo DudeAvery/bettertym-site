@@ -1135,7 +1135,7 @@ function alertsCard(siteAlertsOn) {
     on.onclick = busy(on, "Turning on…", async () => { await alertsOn(); toast("Lead alerts are on for this device."); });
     const test = h("button", { class: "btn small", type: "button" }, "Send a test alert");
     test.onclick = busy(test, "Sending…", async () => {
-      const r = await fn("push", { action: "test", endpoint: sub?.endpoint });
+      const r = await fn("push", { action: "test", endpoint: sub?.endpoint, site_id: state.site?.id });
       toast(r.sent ? "Test alert sent. It should pop up in a few seconds." : "The test alert didn't go through. Turn alerts off and on again.", !r.sent);
     });
     const off = h("button", { class: "btn ghost small", type: "button" }, "Turn off on this device");
@@ -1329,6 +1329,7 @@ async function adminSite(id) {
   const edits = h("input", { id: "s-edits", inputmode: "numeric", value: s.edits_per_month ?? "" });
   const pushOn = h("input", { type: "checkbox", id: "s-push", checked: s.alert_push !== false });
   const preview = h("input", { type: "checkbox", id: "s-preview", checked: s.alert_preview !== false });
+  const symbol = h("input", { id: "s-symbol", value: s.alert_symbol ?? "🔔", maxlength: "8", autocomplete: "off", style: "max-width:8rem" });
   const fld = (id, label, input, help) => h("div", { class: "field" }, h("label", { class: "label", for: id }, label), help ? h("span", { class: "help" }, help) : null, input);
   page(back("#/admin", "Admin"), h("h1", {}, s.name),
     h("form", {
@@ -1340,7 +1341,7 @@ async function adminSite(id) {
           allowed_origins: origins.value.split(",").map((x) => x.trim()).filter(Boolean),
           live_url: live.value.trim() || null, plan: plan.value.trim() || null,
           edits_per_month: edits.value.trim() ? Number(edits.value) : null,
-          alert_push: pushOn.checked, alert_preview: preview.checked,
+          alert_push: pushOn.checked, alert_preview: preview.checked, alert_symbol: symbol.value.trim(),
         };
         try { await db.patch(`sites?id=eq.${s.id}`, patch); toast("Saved."); await loadSites(); } catch (x) { toast(x.message, true); }
       },
@@ -1352,6 +1353,7 @@ async function adminSite(id) {
     fld("s-edits", "Better Tym edits a month", edits),
     h("label", { class: "check", for: "s-push" }, pushOn, "Send lead alerts to their phones and computers"),
     h("label", { class: "check", for: "s-preview" }, preview, "Show the message on the lock screen (off: just \"New lead\")"),
+    fld("s-symbol", "Alert symbol", symbol, "Starts every lead alert so it stands out, like 🔔 New lead: Dana. Leave empty for none."),
     h("p", { class: "muted small" }, `Content: ${s.repo || "not set"} · ${s.branch} · ${s.content_path}`),
     h("button", { class: "btn", type: "submit" }, "Save")),
     h("h2", {}, "People"),

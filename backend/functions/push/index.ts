@@ -13,7 +13,10 @@ const SUBJECT = Deno.env.get("PUSH_SUBJECT") ?? "mailto:dude@bettertym.com";
 const ORIGINS = ["https://bettertym.com", "https://www.bettertym.com", "https://app.bettertym.com"];
 
 type Target = { id: string; endpoint: string; p256dh: string; auth: string };
-type Payload = { title: string; body: string; url: string; tag: string };
+type Payload = { title: string; body: string; url: string; tag: string; vibrate?: number[] };
+// A buzz pattern that feels different from ordinary notifications (Android; iPhone ignores it).
+const LEAD_BUZZ = [200, 100, 200, 100, 400];
+const withSymbol = (symbol: string | null | undefined, text: string) => (symbol ? `${symbol} ${text}` : text);
 
 function headers(origin: string) {
   const h: Record<string, string> = { "Content-Type": "application/json", Vary: "Origin" };
@@ -100,16 +103,17 @@ Deno.serve(async (req) => {
     if (body.action === "lead") {
       if ((req.headers.get("authorization") ?? "") !== `Bearer ${SERVICE_KEY}`) return reply({ error: "Not allowed." }, 403, origin);
       const siteId = String(body.site_id ?? "");
-      const { data: site } = await db.from("sites").select("name, alert_push, alert_preview").eq("id", siteId).maybeSingle();
+      const { data: site } = await db.from("sites").select("name, alert_push, alert_preview, alert_symbol").eq("id", siteId).maybeSingle();
       if (!site?.alert_push) return reply({ sent: 0, skipped: "alerts off for this site" }, 200, origin);
       const { data: targets } = await db.rpc("push_targets", { p_site: siteId });
       if (!targets?.length) return reply({ sent: 0 }, 200, origin);
       const who = clip(body.name || body.email || body.phone || "Someone", 60);
       const payload = {
-        title: `New lead: ${who}`,
+        title: withSymbol(site.alert_symbol, `New lead: ${who}`),
         body: site.alert_preview ? clip(body.message || "(no message)", 140) : `A new message for ${site.name}. Tap to read it.`,
         url: `/portal/#/lead/${encodeURIComponent(String(body.lead_id ?? ""))}`,
         tag: `lead-${body.lead_id ?? Date.now()}`,
+        vibrate: LEAD_BUZZ,
       };
       return reply(await send(targets, payload), 200, origin);
     }
@@ -124,7 +128,14 @@ Deno.serve(async (req) => {
       if (body.endpoint) q = q.eq("endpoint", String(body.endpoint));
       const { data: targets } = await q;
       if (!targets?.length) return reply({ error: "Turn on lead alerts on this device first." }, 400, origin);
-      const r = await send(targets, { title: "Test alert", body: "Lead alerts are working on this device.", url: "/portal/#/", tag: "test" });
+      // Looks exactly like a lead alert for the site the person is looking at.
+      const { data: site } = body.site_id
+        ? await db.from("sites").select("alert_symbol").eq("id", String(body.site_id)).maybeSingle()
+        : { data: null };
+      const r = await send(targets, {
+        title: withSymbol(site ? site.alert_symbol : "🔔", "Test alert"),
+        body: "Lead alerts are working on this device.", url: "/portal/#/", tag: "test", vibrate: LEAD_BUZZ,
+      });
       return reply(r, 200, origin);
     }
     return reply({ error: "Unknown action." }, 400, origin);
