@@ -124,8 +124,9 @@ p{margin:0}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 /* Header */
-.site-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:border-color .3s,padding .3s}
-.site-header.scrolled{border-bottom-color:var(--line)}
+.site-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:border-color .3s,margin-bottom .3s var(--ease)}
+/* The header shrinks 12px when scrolled; the same 12px goes into margin so the page below never moves (moving it made the header flip back and forth near the top). */
+.site-header.scrolled{border-bottom-color:var(--line);margin-bottom:12px}
 .site-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px;transition:padding .3s var(--ease)}
 .site-header.scrolled .wrap{padding-top:8px;padding-bottom:8px}
 .brand{font-family:var(--display);font-size:1.6rem;text-transform:uppercase;letter-spacing:.02em;color:var(--ink);text-decoration:none;line-height:1}
@@ -711,7 +712,11 @@ textarea{min-height:140px;resize:vertical}
 
   /* Header shrink */
   var hdr = document.getElementById("hdr");
-  function onScroll(){ hdr.classList.toggle("scrolled", window.scrollY > 8); }
+  function onScroll(){
+    var y = window.scrollY, on = hdr.classList.contains("scrolled");
+    if (!on && y > 8) hdr.classList.add("scrolled");
+    else if (on && y < 4) hdr.classList.remove("scrolled");
+  }
   window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
   /* Phone menu */
