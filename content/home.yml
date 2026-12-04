@@ -118,7 +118,7 @@ pricing:
       hosting: $229
       allinone: $249
       edits: '15'
-    note: 'Each step up gets faster replies and faster edits. All-in-One logins: 2 on Steady, 5 on Fast, unlimited on Rush. Provider costs (domain, each email inbox) are in your quote before you sign.'
+    note: 'Each step up gets faster replies and faster edits. All-in-One logins: 2 on Steady, 5 on Fast, unlimited on Rush. Provider costs for your domain and email are extra, at cost: usually $2 to $25 a month. Ask us for the full breakdown anytime.'
   extras:
     title: Extras
     text: '$100 per extra page. Features start at $150: booking or donation forms, photo galleries, event calendars, video, and posts or listings you publish yourself in All-in-One. Every extra gets a fixed price before we start.'
@@ -158,7 +158,7 @@ faq:
   - q: Is there a contract?
     a: The site is a one-time price. Monthly plans are month to month.
   - q: Do you mark up hosting or email?
-    a: No. Your domain, hosting and email are billed at whatever the provider charges, whether that’s GoDaddy, Cloudflare or another host. You’ll see each cost in your quote before you sign. You pay us for the work of managing them, through your monthly plan.
+    a: No. Your domain, hosting and email are billed at the provider’s own price. For most businesses that’s $2 to $25 a month, depending mostly on how many email inboxes you need. You’ll see the full breakdown in your quote before you sign. You pay us for the work of managing them, through your monthly plan.
   - q: Will my site have yo momma jokes on it?
     a: No. We keep the jokes for ourselves. Your site sounds like you.
   - q: Can my site move like this one?
