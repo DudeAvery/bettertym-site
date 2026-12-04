@@ -2,6 +2,7 @@
 //   key   - signed-in person: the public key their device subscribes with
 //   test  - signed-in person: send a test alert to their own devices
 //   lead  - the form service only: alert everyone on a site about a new lead
+//   remind - the mail service only: alert one person (a follow-up they timed is due)
 // The key pair is created once and kept in Supabase Vault.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -116,6 +117,16 @@ Deno.serve(async (req) => {
         vibrate: LEAD_BUZZ,
       };
       return reply(await send(targets, payload), 200, origin);
+    }
+
+    if (body.action === "remind") {
+      if ((req.headers.get("authorization") ?? "") !== `Bearer ${SERVICE_KEY}`) return reply({ error: "Not allowed." }, 403, origin);
+      const { data: targets } = await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", String(body.user_id ?? ""));
+      if (!targets?.length) return reply({ sent: 0, failed: 0 }, 200, origin);
+      return reply(await send(targets, {
+        title: clip(body.title, 80), body: clip(body.body, 140), url: String(body.url ?? "/portal/#/"),
+        tag: clip(body.tag || "remind", 60), vibrate: LEAD_BUZZ,
+      }), 200, origin);
     }
 
     const user = await userFrom(req);

@@ -863,11 +863,15 @@ function fmtDay(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString([], { month: "short", day: "numeric", year: y === new Date().getFullYear() ? undefined : "numeric" });
 }
-function followPill(iso) {
+const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function followPill(iso, at = null) {
   if (!iso) return null;
   const t = todayISO();
-  return h("span", { class: `pill ${iso <= t ? "warn" : ""}` }, iso < t ? `Overdue since ${fmtDay(iso)}` : iso === t ? "Follow up today" : `Follow up ${fmtDay(iso)}`);
+  const time = at ? ` at ${clock(at)}` : "";
+  return h("span", { class: `pill ${iso <= t ? "warn" : ""}` }, iso < t ? `Overdue since ${fmtDay(iso)}` : iso === t ? `Follow up today${time}` : `Follow up ${fmtDay(iso)}${time}`);
 }
+// "HH:MM" in this device's time for a stored follow-up time
+const timeOf = (at) => { if (!at) return ""; const d = new Date(at); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const crmError = (e) => (e.status === 409 || /duplicate key|contacts_site_email/i.test(e.message) ? "Another customer already has that email address." : e.message);
 const fieldBox = (id, label, input, help) => h("div", { class: "field" }, h("label", { class: "label", for: id }, label), help ? h("span", { class: "help", id: `${id}-help` }, help) : null, input);
 function cleanContact(name, email, phone) {
@@ -982,8 +986,9 @@ async function customer(id) {
     const phone = h("input", { type: "tel", id: "c-phone", value: c.phone || "", maxlength: "50", autocomplete: "off" });
     const status = h("select", { id: "c-status" }, STATUSES.map(([k, label]) => h("option", { value: k, selected: k === c.status }, label)));
     const follow = h("input", { type: "date", id: "c-follow", value: c.follow_up_on || "", "aria-describedby": "c-follow-help" });
+    const at = h("input", { type: "time", id: "c-follow-time", value: timeOf(c.follow_up_at), step: "300", "aria-label": "Time (optional)" });
     const tags = h("input", { type: "text", id: "c-tags", value: (c.tags || []).join(", "), maxlength: "400", autocomplete: "off", "aria-describedby": "c-tags-help" });
-    const pick = (days) => h("button", { class: "btn ghost small", type: "button", onclick: () => { follow.value = days == null ? "" : todayISO(days); } },
+    const pick = (days) => h("button", { class: "btn ghost small", type: "button", onclick: () => { follow.value = days == null ? "" : todayISO(days); if (days == null) at.value = ""; } },
       days == null ? "Clear" : days === 1 ? "Tomorrow" : days === 7 ? "In a week" : "In a month");
     const save = h("button", { class: "btn", type: "submit" }, "Save changes");
     details = h("form", {
@@ -996,8 +1001,11 @@ async function customer(id) {
         const tagList = [...new Set(tags.value.split(",").map((t) => t.trim()).filter(Boolean))];
         if (tagList.length > 20) return toast("Use 20 tags or fewer.", true);
         if (tagList.some((t) => t.length > 30)) return toast("Keep each tag under 30 characters.", true);
+        if (at.value && !follow.value) return toast("Pick a day for the follow-up too.", true);
         const next = { ...base, status: status.value, follow_up_on: follow.value || null, tags: tagList };
         const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => !same(v, k === "tags" ? c.tags || [] : c[k] ?? null)));
+        const when = follow.value && at.value ? new Date(`${follow.value}T${at.value}`).toISOString() : null;
+        if ((when ? Date.parse(when) : null) !== (c.follow_up_at ? Date.parse(c.follow_up_at) : null)) patch.follow_up_at = when;
         if (!Object.keys(patch).length) return toast("Nothing has changed.");
         save.disabled = true;
         try { await db.patch(`contacts?id=eq.${c.id}`, patch); toast("Saved."); reload(); }
@@ -1006,12 +1014,13 @@ async function customer(id) {
     },
       h("div", { class: "two" }, fieldBox("c-name", "Name", name), fieldBox("c-status", "Status", status)),
       h("div", { class: "two" }, fieldBox("c-email", "Email", email), fieldBox("c-phone", "Phone", phone)),
-      fieldBox("c-follow", "Follow up on", h("div", {}, follow, h("div", { class: "quick" }, pick(1), pick(7), pick(30), pick(null))), "Shows up under Follow-ups due on that day."),
+      fieldBox("c-follow", "Follow up on", h("div", {}, h("div", { class: "when-pair" }, follow, at), h("div", { class: "quick" }, pick(1), pick(7), pick(30), pick(null))),
+        "Shows up under Follow-ups due on that day. Add a time and you'll get an alert then (on your phone if alerts are on, otherwise by email)."),
       fieldBox("c-tags", "Tags", tags, "Separate with commas, like: wedding, repeat customer"),
       save);
   } else {
     details = h("div", { class: "card" }, h("dl", { class: "kv" },
-      [["Email", c.email], ["Phone", c.phone], ["Status", statusName(c.status)], ["Follow up on", c.follow_up_on && fmtDay(c.follow_up_on)], ["Tags", (c.tags || []).join(", ")]]
+      [["Email", c.email], ["Phone", c.phone], ["Status", statusName(c.status)], ["Follow up on", c.follow_up_on && `${fmtDay(c.follow_up_on)}${c.follow_up_at ? ` at ${clock(c.follow_up_at)}` : ""}`], ["Tags", (c.tags || []).join(", ")]]
         .filter(([, v]) => v).map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])));
   }
 
@@ -1065,7 +1074,7 @@ async function customer(id) {
 
   page(back("#/customers", "Customers"),
     h("h1", {}, who(c)),
-    h("p", { class: "tags" }, statusPill(c.status), followPill(c.follow_up_on), h("span", { class: "muted small" }, `Added ${fmtWhen(c.created_at)}`)),
+    h("p", { class: "tags" }, statusPill(c.status), followPill(c.follow_up_on, c.follow_up_at), h("span", { class: "muted small" }, `Added ${fmtWhen(c.created_at)}`)),
     h("div", { class: "row", style: "margin:4px 0 8px" },
       c.email ? h("a", { class: "btn small", href: `mailto:${c.email}?subject=${encodeURIComponent(`Following up from ${s.name}`)}` }, "Email") : null,
       c.phone ? h("a", { class: "btn ghost small", href: `tel:${digitsOf(c.phone)}` }, "Call") : null,
@@ -1456,22 +1465,33 @@ function remindersCard(siteRow) {
     return box;
   }
   const zone = (TIMEZONES.find(([v]) => v === siteRow?.timezone) || [null, "Eastern"])[1];
-  db.get(`reminder_prefs?select=follow_ups,weekly&site_id=eq.${s.id}`).catch(() => []).then(([row]) => {
+  db.get(`reminder_prefs?select=follow_ups,weekly,send_hour,weekly_day&site_id=eq.${s.id}`).catch(() => []).then(([row]) => {
     const fu = h("input", { type: "checkbox", id: "rem-fu", checked: !!row?.follow_ups });
     const wk = h("input", { type: "checkbox", id: "rem-wk", checked: !!row?.weekly });
+    const hourName = (n) => (n === 0 ? "12 AM" : n === 12 ? "Noon" : n < 12 ? `${n} AM` : `${n - 12} PM`);
+    const hour = h("select", { id: "rem-hour" }, Array.from({ length: 24 }, (_, n) => h("option", { value: n, selected: n === (row?.send_hour ?? 8) }, hourName(n))));
+    const day = h("select", { id: "rem-day" }, ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, n) => h("option", { value: n, selected: n === (row?.weekly_day ?? 1) }, d)));
     const sample = h("button", { class: "btn ghost small", type: "button", hidden: !(row?.follow_ups || row?.weekly) }, "Email me a sample now");
     const save = async (e) => {
       try {
         await request(`${CFG.url}/rest/v1/reminder_prefs?on_conflict=user_id,site_id`, {
-          method: "POST", body: JSON.stringify({ site_id: s.id, follow_ups: fu.checked, weekly: wk.checked }),
+          method: "POST", body: JSON.stringify({ site_id: s.id, follow_ups: fu.checked, weekly: wk.checked, send_hour: +hour.value, weekly_day: +day.value }),
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         });
         sample.hidden = !(fu.checked || wk.checked);
-        toast(e.target.checked ? "Turned on. They'll come to your email." : "Turned off.");
-      } catch (x) { e.target.checked = !e.target.checked; toast(x.message, true); }
+        timing.hidden = !(fu.checked || wk.checked);
+        dayBox.hidden = !wk.checked;
+        toast(e.target.type === "checkbox" ? (e.target.checked ? "Turned on. They'll come to your email." : "Turned off.")
+          : `Saved. ${wk.checked ? `Summary on ${day.selectedOptions[0].text}s, ` : ""}${hour.selectedOptions[0].text} ${zone} time.`);
+      } catch (x) { if (e.target.type === "checkbox") e.target.checked = !e.target.checked; toast(x.message, true); }
     };
     fu.addEventListener("change", save);
     wk.addEventListener("change", save);
+    hour.addEventListener("change", save);
+    day.addEventListener("change", save);
+    const dayBox = h("div", { class: "field", hidden: !row?.weekly }, h("label", { class: "label", for: "rem-day" }, "Weekly summary on"), day);
+    const timing = h("div", { class: "form-grid", hidden: !(row?.follow_ups || row?.weekly) }, h("div", { class: "two" },
+      h("div", { class: "field" }, h("label", { class: "label", for: "rem-hour" }, `Send at (${zone} time)`), hour), dayBox));
     sample.onclick = async () => {
       sample.disabled = true;
       try { const r = await fn("mail", { action: "sample", site_id: s.id }); toast(`Sent to ${r.to}. Check your inbox.`); }
@@ -1479,10 +1499,12 @@ function remindersCard(siteRow) {
       finally { sample.disabled = false; }
     };
     fill(box,
-      h("p", { class: "muted", style: "margin-top:0" }, `Off unless you turn them on. They go to ${session.user.email} at 8 AM ${zone} time.`),
-      h("label", { class: "check", for: "rem-fu" }, fu, h("span", {}, "Follow-ups due", h("span", { class: "help-inline" }, "Each morning someone's due for a follow-up, a list of who.")) ),
-      h("label", { class: "check", for: "rem-wk" }, wk, h("span", {}, "Weekly summary", h("span", { class: "help-inline" }, "Monday mornings: new leads, follow-ups and website changes."))),
-      sample);
+      h("p", { class: "muted", style: "margin-top:0" }, `Off unless you turn them on. They go to ${session.user.email}, at the time you pick.`),
+      h("label", { class: "check", for: "rem-fu" }, fu, h("span", {}, "Follow-ups due", h("span", { class: "help-inline" }, "On days someone's due for a follow-up, a list of who.")) ),
+      h("label", { class: "check", for: "rem-wk" }, wk, h("span", {}, "Weekly summary", h("span", { class: "help-inline" }, "New leads, follow-ups and website changes for the week."))),
+      timing,
+      sample,
+      h("p", { class: "muted small", style: "margin:12px 0 0" }, "For one person at an exact time, give their follow-up a time on their customer profile."));
   });
   return box;
 }

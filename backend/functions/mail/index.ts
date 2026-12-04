@@ -1,8 +1,9 @@
 // Better Tym mail: emails the portal sends on a client's behalf.
 //   thanks       the form service only: thank whoever just filled in a client's form
 //   thanks-test  Better Tym staff: send a client's thank-you email to yourself
-//   reminders    runs every hour: follow-up reminders and weekly summaries at 8 AM in the
-//                client's time zone, only for people who turned them on
+//   reminders    runs every 5 minutes: follow-up reminders and weekly summaries at the hour and
+//                day each person picked (client's time zone), only for people who turned them on;
+//                and alerts for follow-ups given a time, to whoever set it (phone, else email)
 //   sample       a signed-in person: email yourself your reminders now, to see them
 //   off          the "turn these off" link in a reminder (signed, no sign-in needed)
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -141,7 +142,7 @@ function localNow(tz: string) {
   try { f = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }); }
   catch { f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }); }
   const p = Object.fromEntries(f.formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, monday: p.weekday === "Mon" };
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, weekday: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
 }
 const fmtDay = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
@@ -157,7 +158,7 @@ function shell(title: string, inner: string, offLink: string, why: string) {
 const button = (href: string, label: string) =>
   `<p style="margin:20px 0"><a href="${esc(href)}" style="display:inline-block;background:#11151F;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">${esc(label)}</a></p>`;
 
-type Target = { user_id: string; email: string; site_id: string; site_name: string; timezone: string; follow_ups: boolean; weekly: boolean };
+type Target = { user_id: string; email: string; site_id: string; site_name: string; timezone: string; follow_ups: boolean; weekly: boolean; send_hour?: number; weekly_day?: number };
 
 async function followUpEmail(t: Target, today: string, sample = false) {
   const { data: due, count } = await db.from("contacts").select("id, name, email, phone, follow_up_on", { count: "exact" })
@@ -233,7 +234,7 @@ async function runReminders() {
   let sent = 0, checked = 0;
   for (const t of (targets ?? []) as Target[]) {
     const now = localNow(t.timezone);
-    if (now.hour !== 8) continue;
+    if (now.hour !== (t.send_hour ?? 8)) continue;
     checked++;
     // Claim first, so a second run in the same hour does no work at all.
     if (t.follow_ups) {
@@ -241,12 +242,45 @@ async function runReminders() {
       const mail = claimed ? await followUpEmail(t, now.date) : null;
       if (mail && (await send(withUnsubscribe(mail))).ok) sent++;
     }
-    if (t.weekly && now.monday) {
+    if (t.weekly && now.weekday === (t.weekly_day ?? 1)) {
       const { data: claimed } = await db.rpc("mail_reminder_claim", { p_user: t.user_id, p_site: t.site_id, p_kind: "weekly", p_day: now.date });
       if (claimed && (await send(withUnsubscribe(await weeklyEmail(t, now.date)))).ok) sent++;
     }
   }
-  return { checked, sent };
+  return { checked, sent, followups: await timedFollowUps() };
+}
+
+// Follow-ups given a time: an alert on the phone of whoever set it, or an email if they have no alerts on.
+type Due = { contact_id: string; site_id: string; site_name: string; user_id: string; user_email: string; name: string | null; email: string | null; phone: string | null; follow_up_at: string; timezone: string };
+async function timedFollowUps() {
+  const { data, error } = await db.rpc("mail_due_followups");
+  if (error) { console.error("due follow-ups", error); return 0; }
+  let done = 0;
+  for (const d of (data ?? []) as Due[]) {
+    const who = d.name || d.email || d.phone || "someone";
+    const href = `${PORTAL_URL}#/customer/${d.contact_id}`;
+    let pushed = 0;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/push`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "remind", user_id: d.user_id, title: `⏰ Follow up: ${who}`.slice(0, 80),
+          body: [d.phone, d.email].filter(Boolean).join(" · ") || `Your follow-up for ${d.site_name}`, url: `/portal/#/customer/${d.contact_id}`, tag: `follow-${d.contact_id}` }),
+      });
+      if (r.ok) pushed = (await r.json()).sent ?? 0;
+    } catch (e) { console.error("follow-up alert failed", e); }
+    if (!pushed) {
+      const when = new Date(d.follow_up_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: d.timezone || "America/New_York" });
+      const contact = [d.phone && `<a href="tel:${esc(d.phone.replace(/[^\d+]/g, ""))}">${esc(d.phone)}</a>`, d.email && `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`].filter(Boolean).join(" · ");
+      await send({
+        from: REMINDER_FROM, to: [d.user_email], subject: `Time to follow up with ${who}`,
+        text: `You set a follow-up with ${who} for ${when}.\n${[d.phone, d.email].filter(Boolean).join(" · ")}\n\nOpen their profile: ${href}\n\nThis came by email because lead alerts aren't on for any of your devices. Turn them on in the portal under Account.`,
+        html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#11151F;max-width:560px"><p style="font-size:20px;font-weight:700;margin:0 0 10px">Time to follow up with ${esc(who)}</p><p style="margin:0 0 6px">You set this for ${esc(when)}.</p>${contact ? `<p style="margin:0">${contact}</p>` : ""}${button(href, "Open their profile")}<p style="margin:24px 0 0;font-size:12px;color:#888">This came by email because lead alerts aren't on for any of your devices. Turn them on in the portal under Account.</p></div>`,
+      });
+    }
+    done++;
+  }
+  return done;
 }
 
 Deno.serve(async (req) => {

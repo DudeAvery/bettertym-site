@@ -10,9 +10,9 @@ It is not part of the website: `build.py` never copies it into `dist/`.
 |---|---|---|
 | `form` | Every client site's contact form posts here. Spam checks (hidden field, optional Turnstile, 30-per-10-minutes flood limit), saves the lead and contact, emails the client, then asks `push` to alert the client's devices and `mail` to thank the visitor. | `RESEND_API_KEY`, optional `TURNSTILE_SECRET_KEY`, `ALERT_FROM_ADDRESS` |
 | `login` | Emails an invited person a sign-in code and one-tap link (an invite email says who added them, to which site, and what they can do). Uninvited addresses get the same answer and no email. 5 codes per address per hour. | `RESEND_API_KEY`, optional `LOGIN_FROM_ADDRESS`, `PORTAL_URL` |
-| `push` | Lead alerts on phones and computers (web push). Gives a signed-in device the public key, sends test alerts, and (called by `form` with the service key) alerts everyone on a site about a new lead. Its key pair is created once and kept in Supabase Vault. Clears devices that have unsubscribed. | none (keys live in Vault) |
+| `push` | Lead alerts on phones and computers (web push). Gives a signed-in device the public key, sends test alerts, and (called by `form` with the service key) alerts everyone on a site about a new lead, or (called by `mail`) one person whose timed follow-up is due. Its key pair is created once and kept in Supabase Vault. Clears devices that have unsubscribed. | none (keys live in Vault) |
 | `health` | Hourly check of the form service, the portal and every client site. Records results for the Admin screen and emails Better Tym when something goes down or comes back. Runs at 7 minutes past every hour, scheduled in the database (pg_cron job `health-check`). | `RESEND_API_KEY`, optional `HEALTH_ALERT_TO` (defaults to dude@bettertym.com) |
-| `mail` | Thank-you emails to people who fill in a client's form (from the client's own address; its domain must be verified in Resend; one per person per day, 100 per site per day, only a plain first name used). Opt-in reminder emails: follow-ups due each morning and a Monday summary, at 8 AM in the client's time zone, run hourly by the pg_cron job `reminders`. A signed "turn these off" link and one-click unsubscribe header. Staff test sends and personal samples. | `RESEND_API_KEY`, optional `LOGIN_FROM_ADDRESS`, `PORTAL_URL` |
+| `mail` | Thank-you emails to people who fill in a client's form (from the client's own address; its domain must be verified in Resend; one per person per day, 100 per site per day, only a plain first name used). Opt-in reminder emails (follow-ups due, and a weekly summary) at the hour and day each person picks, in the client's time zone; and an alert when a follow-up given a time is due, to whoever set it (on their phone through `push`, or by email if they have no alerts on). Run every 5 minutes by the pg_cron job `reminders`. A signed "turn these off" link and one-click unsubscribe header. Staff test sends and personal samples. | `RESEND_API_KEY`, optional `LOGIN_FROM_ADDRESS`, `PORTAL_URL` |
 | `content` | Loads a site's editable content for the portal, checks edits against `content/fields.yml`, publishes them to GitHub as one commit, lists and restores past versions. | `GITHUB_TOKEN` (fine-grained, Contents read and write on the site's repo) |
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase automatically.
@@ -43,7 +43,9 @@ supabase functions deploy mail --no-verify-jwt --project-ref zrwveutuuikapjspmpo
 - `import`: `crm_import` saves imported people in batches, matching anyone already here; `crm_import_undo` reverses a whole import.
 - `phone_matching`: phone numbers match however they're written (`private.phone_key`).
 - `import_no_repeat_notes`: importing the same list twice doesn't repeat notes.
-- `reminders_schedule`: the hourly `reminders` pg_cron job.
+- `reminders_schedule`: the `reminders` pg_cron job (hourly at first).
+- `custom_reminders`: each person's reminder hour and summary day; a time on a follow-up (`follow_up_at`), alerting whoever set it, once (`mail_due_followups`).
+- `reminders_every_5_minutes`: the `reminders` job every 5 minutes, for timed follow-ups.
 - `crm_profiles`: customer profiles. Notes record who wrote them, only a note's words can be edited, and `crm_contacts` lists a site's customers with search, status and follow-up filters and message counts.
 
 ## Adding a client site

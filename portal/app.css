@@ -194,3 +194,4 @@ details.card>summary{cursor:pointer;font-weight:700}
 .member-tools select{width:auto;min-height:40px;padding:6px 8px;font-size:14px}
 @media (max-width:520px){.item.member{flex-wrap:wrap}.member-tools{width:100%;justify-content:space-between}}
 button.back{border:0;background:none;padding:0;cursor:pointer;color:var(--cobalt);font-size:16px;text-decoration:none}
+.when-pair{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
