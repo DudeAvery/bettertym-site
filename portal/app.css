@@ -76,6 +76,9 @@ h3{font-size:17px;margin:0 0 4px}
 .search input{flex:1;min-width:0}
 form>.label{display:block;font-weight:700;margin-bottom:4px}
 .note{padding:12px 4px}
+.prompt{border-color:var(--cobalt);margin:0 0 16px}
+.prompt p{margin:0 0 12px}
+.card h3{margin:0 0 8px}
 .note .message{margin:0 0 6px}
 .banner{border-radius:var(--radius);padding:12px 14px;margin:0 0 14px;background:#FFF4CC;color:#4D3800;border:1px solid #E8C55B}
 .banner.bad{background:#FDECEA;color:#7A1710;border-color:#F3B5AF}
