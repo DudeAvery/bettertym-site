@@ -30,6 +30,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tabs a{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;justify-content:center;color:var(--muted);text-decoration:none;font-size:12px;font-weight:600;border-radius:8px}
 .tabs a[aria-current="page"]{color:var(--ink)}
 .tabs a[aria-current="page"] svg{stroke:var(--cobalt)}
+.tabs span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:380px){.tabs a{font-size:11px}}
+@media (max-width:340px){.tabs a{font-size:10.5px;letter-spacing:-.1px}}
+.nowrap{white-space:nowrap}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .count{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--alert);color:#fff;font-size:11px;line-height:18px;text-align:center}
 
@@ -65,6 +69,14 @@ h3{font-size:17px;margin:0 0 4px}
 .pill.ok{color:var(--ok);border-color:currentColor}
 .pill.warn{color:#8A5A00;background:#FFF4CC;border-color:#E8C55B}
 .pill.bad{color:var(--alert);border-color:currentColor}
+.pill.new{color:var(--cobalt);border-color:currentColor}
+.tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 0}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--cobalt) 12%,transparent);color:var(--ink)}
+.search{display:flex;gap:8px;margin:0 0 12px}
+.search input{flex:1;min-width:0}
+form>.label{display:block;font-weight:700;margin-bottom:4px}
+.note{padding:12px 4px}
+.note .message{margin:0 0 6px}
 .banner{border-radius:var(--radius);padding:12px 14px;margin:0 0 14px;background:#FFF4CC;color:#4D3800;border:1px solid #E8C55B}
 .banner.bad{background:#FDECEA;color:#7A1710;border-color:#F3B5AF}
 .banner.good{background:#E7F6EE;color:#0B4D29;border-color:#9ED9B8}
@@ -89,7 +101,12 @@ label.field{display:block;margin:0 0 18px}
 .counter{font-weight:500;color:var(--muted);font-size:13px;white-space:nowrap}
 .counter.over{color:var(--alert);font-weight:700}
 input[type=text],input[type=email],input[type=search],input:not([type]),textarea,select{width:100%;min-height:48px;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface)}
+input[type=tel],input[type=date]{width:100%;min-height:48px;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface)}
 textarea{min-height:52px;resize:vertical;line-height:1.45}
+.form-grid .field{margin:0 0 16px}
+.form-grid .two{display:grid;grid-template-columns:1fr;gap:0 12px}
+@media (min-width:600px){.form-grid .two{grid-template-columns:1fr 1fr}}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 input:focus,textarea:focus,select:focus{border-color:var(--cobalt);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--cobalt) 25%,transparent)}
 .invalid input,.invalid textarea{border-color:var(--alert)}
 .err{display:block;color:var(--alert);font-size:14px;font-weight:600;margin-top:4px}
@@ -147,5 +164,5 @@ dialog h2{margin-top:0}
 table.simple{width:100%;border-collapse:collapse;font-size:15px}
 table.simple th,table.simple td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
 table.simple th{font-size:13px;color:var(--muted);border-top:0}
-@media (min-width:900px){main{padding-top:32px}h1{font-size:42px}.tabs{justify-content:center}.tabs a{flex:0 0 130px}}
+@media (min-width:900px){main{padding-top:32px}h1{font-size:42px}.tabs{justify-content:center}.tabs a{flex:0 0 120px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
