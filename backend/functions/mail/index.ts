@@ -317,10 +317,13 @@ Deno.serve(async (req) => {
       if (!EMAIL_RE.test(email) || email.length > 320) return reply({ sent: false, skipped: "no email" }, 200, origin);
       const { data: s } = await db.from("sites").select(SITE_COLS).eq("id", String(body.site_id ?? "")).maybeSingle();
       if (!s?.thanks_on || !s.thanks_from_email) return reply({ sent: false, skipped: "off" }, 200, origin);
-      const { data: claimed } = await db.rpc("mail_thanks_claim", { p_site: s.id, p_email_hash: await sha256hex(email), p_daily_cap: THANKS_DAILY_CAP });
+      const hash = await sha256hex(email);
+      const { data: claimed } = await db.rpc("mail_thanks_claim", { p_site: s.id, p_email_hash: hash, p_daily_cap: THANKS_DAILY_CAP });
       if (!claimed) return reply({ sent: false, skipped: "limit" }, 200, origin);
       const r = await send(thanksEmail(s as Site, email, body.name));
-      return reply({ sent: r.ok }, 200, origin);
+      // One that didn't go out doesn't count toward their one a day.
+      if (!r.ok) await db.rpc("mail_thanks_release", { p_site: s.id, p_email_hash: hash });
+      return reply({ sent: r.ok, error: r.ok ? undefined : r.error }, 200, origin);
     }
 
     const user = await userFrom(req);
