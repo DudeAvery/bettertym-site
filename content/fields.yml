@@ -71,23 +71,30 @@ sections:
     fields:
       - { path: pricing.title, label: Heading, max: 50 }
       - { path: pricing.intro, label: Intro, type: long, max: 150 }
-      - { path: pricing.allinone.flag, label: All-in-one badge, max: 24 }
-      - { path: pricing.allinone.name, label: All-in-one name, max: 20 }
-      - { path: pricing.allinone.price, label: All-in-one price, max: 10, pattern: '^\$[0-9][0-9,]*$', pattern_help: "Write prices like $1,800" }
-      - { path: pricing.allinone.terms, label: All-in-one terms, max: 80 }
-      - { path: pricing.allinone.includes, label: All-in-one includes, type: list, min_items: 2, max_items: 7, max: 80 }
-      - { path: pricing.allinone.button, label: All-in-one button, max: 30 }
-      - { path: pricing.website.name, label: Website name, max: 20 }
-      - { path: pricing.website.price, label: Website price, max: 10, pattern: '^\$[0-9][0-9,]*$', pattern_help: "Write prices like $1,500" }
-      - { path: pricing.website.terms, label: Website terms, max: 60 }
-      - { path: pricing.website.includes, label: Website includes, type: list, min_items: 2, max_items: 7, max: 80 }
-      - { path: pricing.website.note, label: Website small print, type: long, max: 110 }
+      - { path: pricing.website.name, label: "Package 1: name", max: 20 }
+      - { path: pricing.website.price, label: "Package 1: price", max: 10, pattern: '^\$[0-9][0-9,]*$', pattern_help: "Write prices like $1,500" }
+      - { path: pricing.website.terms, label: "Package 1: payment terms", max: 80 }
+      - { path: pricing.website.text, label: "Package 1: description", type: long, max: 120 }
+      - { path: pricing.website.includes, label: "Package 1: what's included", type: list, min_items: 2, max_items: 7, max: 80 }
+      - { path: pricing.website.note, label: "Package 1: small print", type: long, max: 110 }
+      - { path: pricing.hosting.name, label: "Package 2: name", max: 20 }
+      - { path: pricing.hosting.price, label: "Package 2: price", max: 10, pattern: '^\$[0-9][0-9,]*$', pattern_help: "Write prices like $1,800" }
+      - { path: pricing.hosting.terms, label: "Package 2: payment terms", max: 80 }
+      - { path: pricing.hosting.text, label: "Package 2: description", type: long, max: 120 }
+      - { path: pricing.hosting.includes, label: "Package 2: what's included", type: list, min_items: 2, max_items: 7, max: 80 }
+      - { path: pricing.allinone.flag, label: "Package 3: badge", max: 24 }
+      - { path: pricing.allinone.name, label: "Package 3: name", max: 20 }
+      - { path: pricing.allinone.price, label: "Package 3: price", max: 10, pattern: '^\$[0-9][0-9,]*$', pattern_help: "Write prices like $2,100" }
+      - { path: pricing.allinone.terms, label: "Package 3: payment terms", max: 80 }
+      - { path: pricing.allinone.text, label: "Package 3: description", type: long, max: 120 }
+      - { path: pricing.allinone.includes, label: "Package 3: what's included", type: list, min_items: 2, max_items: 8, max: 80 }
+      - { path: pricing.allinone.button, label: "Package 3: button", max: 30 }
       - { path: pricing.custom.name, label: Custom name, max: 20 }
       - { path: pricing.custom.price, label: Custom price line, max: 14 }
       - { path: pricing.custom.text, label: Custom text, type: long, max: 240 }
       - { path: pricing.custom.button, label: Custom button, max: 30 }
       - { path: pricing.plans.title, label: Monthly plans heading, max: 30 }
-      - { path: pricing.plans.text, label: Monthly plans text, type: long, max: 220 }
+      - { path: pricing.plans.text, label: Monthly plans text, type: long, max: 240 }
       - path: pricing.plans.rows
         item_label: Plan
         label: Monthly plans table
@@ -95,12 +102,13 @@ sections:
         fixed: true
         item:
           - { key: name, label: Plan, max: 12 }
-          - { key: website, label: Website plan price, max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $49 }
-          - { key: allinone, label: All-in-one plan price, max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $79 }
+          - { key: website, label: "Package 1 price", max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $49 }
+          - { key: hosting, label: "Package 2 price", max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $79 }
+          - { key: allinone, label: "Package 3 price", max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $99 }
           - { key: edits, label: Edits a month, max: 6 }
-      - { path: pricing.plans.note, label: Monthly plans small print, type: long, max: 180 }
+      - { path: pricing.plans.note, label: Monthly plans small print, type: long, max: 220 }
       - { path: pricing.extras.title, label: Extras heading, max: 24 }
-      - { path: pricing.extras.text, label: Extras text, type: long, max: 220 }
+      - { path: pricing.extras.text, label: Extras text, type: long, max: 240 }
 
   - id: how
     title: How it works

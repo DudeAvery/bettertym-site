@@ -7,7 +7,7 @@ site:
   email: dude@bettertym.com
 seo:
   title: Better Tym | Web Design, Development & Management in Northeast Ohio
-  description: Custom websites for businesses and nonprofits in Stark County and Northeast Ohio. Website or all-in-one with domain and email management. Free site teardown.
+  description: Custom websites for businesses and nonprofits in Stark County and Northeast Ohio, with hosting, email, and your own web editor and mini CRM. Free site teardown.
   share_title: Better Tym | Better than yo momma's website
   share_description: Custom websites for businesses and nonprofits in Northeast Ohio. Big-agency polish without the big-agency price.
   share_image_alt: Better than yo momma's website. Better Tym, web design, development and management in Northeast Ohio.
@@ -57,28 +57,43 @@ teardown:
     why: Visitors notice, and they assume the rest is just as old.
   footnote: Yours is free. Ask below.
 pricing:
-  allinone:
-    flag: One person to call
-    name: All-in-one
-    price: $1,800
-    terms: One time, or 3 payments of $600. Plans from $79 a month.
-    includes:
-    - Everything in Website
-    - Domain and DNS set up, or moved over for you
-    - Business email set up, with your old mail moved over
-    - We manage your hosting, domain renewals and email accounts
-    - Domain, hosting and email billed at the provider's price, with no markup
-    button: Start with a free teardown
   website:
-    name: Website
+    name: Custom Website
     price: $1,500
     terms: One time, or 3 payments of $500
+    text: A custom-built site for businesses happy with the hosting and email they already have.
     includes:
     - A custom website of up to 5 pages, built from your logo and assets
     - Looks right on phones
     - A contact form that actually sends
     - Google Business Profile setup
-    note: You keep your own hosting and email. Nonprofits get 15% off either package.
+    note: You keep your own hosting and email. Nonprofits get 15% off any package.
+  hosting:
+    name: Website + Hosting
+    price: $1,800
+    terms: One time, or 3 payments of $600. Plans from $79 a month.
+    text: Your custom site, plus your domain, web hosting and business email, set up and looked after. One person to call.
+    includes:
+    - Everything in Custom Website
+    - Domain and DNS set up, or moved over for you
+    - Web hosting set up and managed
+    - Business email set up, with your old mail moved over
+    - Domain, hosting and email at the provider's price, with no markup
+  allinone:
+    flag: Run it yourself
+    name: All-in-One
+    price: $2,100
+    terms: One time, or 3 payments of $700. Plans from $99 a month.
+    text: Everything handled, plus a private portal where you update your own site and keep track of every customer.
+    includes:
+    - Everything in Website + Hosting
+    - 'Your own web editor: change words, prices and photos from any device'
+    - Unlimited edits you make yourself, on top of your plan's edits
+    - Preview on phone, tablet and desktop, and undo any change in one tap
+    - 'Mini CRM: every form message becomes a customer profile you can update'
+    - An email alert for every new lead
+    - Installs on your phone's home screen like an app
+    button: Start with a free teardown
   custom:
     name: Custom
     price: Let's talk
@@ -86,26 +101,29 @@ pricing:
     button: Request a consultation
   plans:
     title: Monthly plans
-    text: Backups, security updates, uptime checks and edits when you need them. All-in-one plans also cover your domain, hosting and email accounts. Month to month, with no contract.
+    text: Backups, security updates, uptime checks and edits when you need them. Website + Hosting plans also look after your domain, hosting and email. All-in-One adds your web editor and mini CRM. Month to month, no contract.
     rows:
     - name: Steady
       website: $49
-      allinone: $79
+      hosting: $79
+      allinone: $99
       edits: '2'
     - name: Fast
       website: $99
-      allinone: $129
+      hosting: $129
+      allinone: $149
       edits: '6'
     - name: Rush
       website: $199
-      allinone: $229
+      hosting: $229
+      allinone: $249
       edits: '15'
-    note: Each step up gets faster replies and faster edits. Provider costs (domain, hosting, each email inbox) are listed in your quote before you sign.
+    note: 'Each step up gets faster replies and faster edits. All-in-One logins: 2 on Steady, 5 on Fast, unlimited on Rush. Provider costs (domain, each email inbox) are in your quote before you sign.'
   extras:
     title: Extras
-    text: '$100 per extra page. Features start at $150: donation or booking forms, photo galleries, event calendars and video. Every extra gets a fixed price before we start.'
+    text: '$100 per extra page. Features start at $150: booking or donation forms, photo galleries, event calendars, video, and posts or listings you publish yourself in All-in-One. Every extra gets a fixed price before we start.'
   title: Better than yo momma's price tag.
-  intro: Two ways to start, or a custom quote. Fixed prices, month-to-month plans, and you own your site from day one.
+  intro: Three ways to start, or a custom quote. Fixed prices, month-to-month plans, and you own your site from day one.
 how:
   needs:
     title: What we need from you
@@ -121,7 +139,7 @@ how:
   - title: Get a free teardown
     text: Send us your current site. You get one page of fixes, for desktop and mobile.
   - title: Pick a package
-    text: Website or All-in-one, plus any extras. Every price is fixed before work starts.
+    text: Custom Website, Website + Hosting or All-in-One, plus any extras. Every price is fixed before work starts.
   - title: Send your stuff
     text: Logo, photos, colors and the words you already use. Work starts when they arrive.
   - title: Approve it
@@ -135,6 +153,8 @@ faq:
     a: Yes, from day one.
   - q: Can I get a custom quote?
     a: Yes. If your project doesn’t fit a package, or you’d rather talk pricing privately, pick “A custom quote or consultation” in the form below and we’ll set up a time to talk.
+  - q: What are the web editor and mini CRM?
+    a: 'A private portal that comes with All-in-One. Change your own words, prices and photos, preview them at phone size, then publish. Every form message lands in a customer list where you can follow up and keep notes. It runs on your monthly plan, and it installs on your phone like an app.'
   - q: Is there a contract?
     a: The site is a one-time price. Monthly plans are month to month.
   - q: Do you mark up hosting or email?

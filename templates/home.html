@@ -51,8 +51,9 @@
         "@type": "OfferCatalog",
         "name": "Website packages",
         "itemListElement": [
-          {"@type": "Offer", "name": "Website: custom website up to 5 pages", "price": "{{ pricing.website.price | digits }}", "priceCurrency": "USD"},
-          {"@type": "Offer", "name": "All-in-one: website plus domain, hosting and email management", "price": "{{ pricing.allinone.price | digits }}", "priceCurrency": "USD"},
+          {"@type": "Offer", "name": "{{ pricing.website.name | j }}: custom website up to 5 pages", "price": "{{ pricing.website.price | digits }}", "priceCurrency": "USD"},
+          {"@type": "Offer", "name": "{{ pricing.hosting.name | j }}: website plus domain, web hosting and business email", "price": "{{ pricing.hosting.price | digits }}", "priceCurrency": "USD"},
+          {"@type": "Offer", "name": "{{ pricing.allinone.name | j }}: website, hosting and email, plus a web editor and mini CRM", "price": "{{ pricing.allinone.price | digits }}", "priceCurrency": "USD"},
 {% for p in pricing.plans.rows %}          {"@type": "Offer", "name": "Care plan: {{ p.name | j }}", "price": "{{ p.website | digits }}", "priceCurrency": "USD"}{{ "," if not loop.last else "" }}
 {% endfor %}        ]
       }
@@ -278,7 +279,8 @@ section.flush{border-top:0}
 
 /* Pricing */
 .price-grid{display:grid;grid-template-columns:1fr;gap:20px}
-@media (min-width:900px){.price-grid{grid-template-columns:1.2fr 1fr}}
+@media (min-width:960px){.price-grid{grid-template-columns:repeat(3,1fr);align-items:stretch}}
+.pkg-desc{font-weight:600}
 .card.launch{border:2px solid var(--ink);box-shadow:8px 8px 0 var(--marker);position:relative;overflow:hidden}
 .card.launch::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,color-mix(in srgb,var(--marker) 35%,transparent) 50%,transparent 60%);transform:translateX(-100%);pointer-events:none}
 .card.launch:hover::after{animation:shine 1.1s var(--ease)}
@@ -300,6 +302,9 @@ th{white-space:nowrap;font-size:.8rem;letter-spacing:.06em;text-transform:upperc
 tbody tr{transition:background .2s}
 tbody tr:hover{background:var(--bg)}
 td.amt{font-weight:700}
+tbody th{font-size:1rem;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:600;white-space:normal}
+tr.edits th,tr.edits td{color:var(--muted)}
+@media (max-width:480px){.care{padding:20px 16px}.care th,.care td{padding:10px 5px}.care table{font-size:.92rem}.care thead th{letter-spacing:.03em}}
 .launch .btn{justify-self:start}
 
 /* Steps */
@@ -517,25 +522,37 @@ textarea{min-height:140px;resize:vertical}
       </div>
 
       <div class="price-grid">
+        <article class="card tilt reveal">
+          <h3>{{ pricing.website.name | t }}</h3>
+          <p class="price-sm">{{ pricing.website.price | t }}</p>
+          <p class="price-sub">{{ pricing.website.terms | t }}</p>
+          <p class="pkg-desc">{{ pricing.website.text | t }}</p>
+          <ul class="checks">
+{% for it in pricing.website.includes %}            <li>{{ it | t }}</li>
+{% endfor %}          </ul>
+          <p class="note">{{ pricing.website.note | t }}</p>
+        </article>
+
+        <article class="card tilt reveal">
+          <h3>{{ pricing.hosting.name | t }}</h3>
+          <p class="price-sm">{{ pricing.hosting.price | t }}</p>
+          <p class="price-sub">{{ pricing.hosting.terms | t }}</p>
+          <p class="pkg-desc">{{ pricing.hosting.text | t }}</p>
+          <ul class="checks">
+{% for it in pricing.hosting.includes %}            <li>{{ it | t }}</li>
+{% endfor %}          </ul>
+        </article>
+
         <article class="card launch reveal">
           <span class="flag">{{ pricing.allinone.flag | t }}</span>
           <h3>{{ pricing.allinone.name | t }}</h3>
           <p class="price">{{ pricing.allinone.price | t }}</p>
           <p class="price-sub">{{ pricing.allinone.terms | t }}</p>
+          <p class="pkg-desc">{{ pricing.allinone.text | t }}</p>
           <ul class="checks">
 {% for it in pricing.allinone.includes %}            <li>{{ it | t }}</li>
 {% endfor %}          </ul>
           <a class="btn magnetic" href="#contact">{{ pricing.allinone.button | t }} <span class="arrow" aria-hidden="true">→</span></a>
-        </article>
-
-        <article class="card tilt reveal">
-          <h3>{{ pricing.website.name | t }}</h3>
-          <p class="price-sm">{{ pricing.website.price | t }}</p>
-          <p class="price-sub">{{ pricing.website.terms | t }}</p>
-          <ul class="checks">
-{% for it in pricing.website.includes %}            <li>{{ it | t }}</li>
-{% endfor %}          </ul>
-          <p class="note">{{ pricing.website.note | t }}</p>
         </article>
       </div>
 
@@ -554,11 +571,14 @@ textarea{min-height:140px;resize:vertical}
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th scope="col">Plan</th><th scope="col">Website</th><th scope="col">All-in-one</th><th scope="col">Edits a month</th></tr>
+              <tr><th scope="col">Package</th>{% for p in pricing.plans.rows %}<th scope="col">{{ p.name | t }}</th>{% endfor %}</tr>
             </thead>
             <tbody>
-{% for p in pricing.plans.rows %}              <tr><td>{{ p.name | t }}</td><td class="amt">{{ p.website | t }}</td><td class="amt">{{ p.allinone | t }}</td><td>{{ p.edits | t }}</td></tr>
-{% endfor %}            </tbody>
+              <tr><th scope="row">{{ pricing.website.name | t }}</th>{% for p in pricing.plans.rows %}<td class="amt">{{ p.website | t }}</td>{% endfor %}</tr>
+              <tr><th scope="row">{{ pricing.hosting.name | t }}</th>{% for p in pricing.plans.rows %}<td class="amt">{{ p.hosting | t }}</td>{% endfor %}</tr>
+              <tr><th scope="row">{{ pricing.allinone.name | t }}</th>{% for p in pricing.plans.rows %}<td class="amt">{{ p.allinone | t }}</td>{% endfor %}</tr>
+              <tr class="edits"><th scope="row">Edits a month</th>{% for p in pricing.plans.rows %}<td>{{ p.edits | t }}</td>{% endfor %}</tr>
+            </tbody>
           </table>
         </div>
         <p class="note">{{ pricing.plans.note | t }}</p>
