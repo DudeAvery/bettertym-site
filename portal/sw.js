@@ -2,7 +2,7 @@
 // The portal's own files are checked with the server every time they load (a quick
 // "nothing changed" when they're current) and come from this cache only when offline.
 // Sign-in, leads and site words never touch this cache.
-const VERSION = "bt-portal-5";
+const VERSION = "bt-portal-6";
 const SHELL = ["./", "index.html", "app.css", "app.js", "render.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
 // Versions from before the app could reload itself after an update.
 const OLD_APPS = ["bt-portal-1", "bt-portal-2"];  // later versions reload themselves
@@ -49,11 +49,15 @@ self.addEventListener("fetch", (e) => {
   })());
 });
 
-// Lead alerts. The push function sends { title, body, url, tag }.
+// Lead alerts. The push function sends { title, body, url, tag, vibrate }.
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Better Tym Portal", {
+  // A portal that's already open shows the new lead right away (or as soon as it's looked at).
+  const tellOpenPortals = self.clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then((wins) => wins.forEach((w) => w.postMessage({ type: "lead-alert", tag: d.tag || "", title: d.title || "" })))
+    .catch(() => {});
+  e.waitUntil(Promise.all([tellOpenPortals, self.registration.showNotification(d.title || "Better Tym Portal", {
     body: d.body || "",
     tag: d.tag || undefined,
     renotify: Boolean(d.tag),
@@ -61,7 +65,7 @@ self.addEventListener("push", (e) => {
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     data: { url: d.url || "/portal/#/leads" },
-  }));
+  })]));
 });
 
 // Tapping an alert opens the lead: in the portal if it's already open, otherwise in a new window.

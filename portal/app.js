@@ -8,7 +8,7 @@ const CFG = Object.assign({
 }, window.BT_CONFIG || {});
 
 // Filled in with the release's commit when the site is built, so Account can show which version is running.
-const BUILD = "fdfc94b";
+const BUILD = "064103d";
 window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];
@@ -40,9 +40,17 @@ function fill(el, ...kids) {
 }
 let typed = false; // has the person typed anything on this screen?
 document.addEventListener("input", () => { typed = true; });
+let quiet = false; // checking the screen again in the background (see freshen)
 function page(...kids) {
+  const all = kids.flat(Infinity).filter(Boolean);
+  if (quiet) {
+    // Keep the current screen up until the fresh one is ready, and never wipe something
+    // the person started typing while it loaded.
+    if (typed || all.some((k) => k instanceof Element && k.classList.contains("loading"))) return;
+    return $main.replaceChildren(...all);
+  }
   typed = false;
-  $main.replaceChildren(...kids.flat(Infinity).filter(Boolean));
+  $main.replaceChildren(...all);
   window.scrollTo(0, 0);
   $main.focus({ preventScroll: true });
 }
@@ -1400,6 +1408,7 @@ async function route() {
     try { await view(...m.slice(1)); }
     catch (e) {
       if (e instanceof AuthError) return showSignIn("You were signed out. Sign in again to carry on.");
+      if (quiet) return; // a background check failed (often the phone has no signal yet): keep what's on screen
       page(h("h1", {}, "Something went wrong"), banner(e.message, "bad"), h("p", {}, h("a", { href: "#/" }, "Back to home")));
     }
     return;
@@ -1411,6 +1420,45 @@ async function start() {
   if (!location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + "#/");
   route();
 }
+
+// Coming back to the portal shows what's new. Phones freeze a tab while it's in the
+// background, so an open portal checks again whenever it's shown, right away when a lead
+// alert arrives while it's on screen, and every few minutes while it's left open.
+// Only screens that show information are checked again, never one with typing on it.
+const LIVE = /^#\/(?:leads(?:\?f=\w+)?|lead\/[\w-]+|customers(?:\?.*)?|customer\/(?!new$)[\w-]+|account|admin(?:\/(?:requests|activity))?)?$/;
+let freshening = null, hiddenAt = 0, missed = false;
+function canFreshen() {
+  return Boolean(session) && !typed && LIVE.test(location.hash || "#/");
+}
+function freshen() {
+  if (!canFreshen()) return refreshLeadCount();
+  freshening ||= (async () => {
+    const y = window.scrollY;
+    quiet = true;
+    try { await Promise.all([route(), refreshLeadCount()]); }
+    finally { quiet = false; freshening = null; }
+    if (window.scrollY !== y) window.scrollTo(0, y);
+  })();
+  return freshening;
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+  const away = Date.now() - hiddenAt;
+  if (!session) return;
+  if (missed || away > 3000) { missed = false; freshen(); }
+  // A tab left open never reloads, so look for a new version of the portal too.
+  if (away > 60000) navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+});
+window.addEventListener("pageshow", (e) => { if (e.persisted && session) freshen(); });
+window.addEventListener("online", () => session && freshen());
+setInterval(() => { if (session && document.visibilityState === "visible") freshen(); }, 5 * 60 * 1000);
+navigator.serviceWorker?.addEventListener("message", (e) => {
+  if (e.data?.type !== "lead-alert" || !session) return;
+  if (document.visibilityState === "hidden") { missed = true; return; }
+  const isLead = String(e.data.tag || "").startsWith("lead-");
+  if (isLead && !canFreshen()) toast(`${e.data.title || "New lead"}. It's in Leads.`);
+  freshen();
+});
 
 async function boot() {
   window.addEventListener("hashchange", () => session && route());
