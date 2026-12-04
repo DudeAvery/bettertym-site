@@ -8,7 +8,7 @@ const CFG = Object.assign({
 }, window.BT_CONFIG || {});
 
 // Filled in with the release's commit when the site is built, so Account can show which version is running.
-const BUILD = "2d8388a";
+const BUILD = "1cbb283";
 window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];
@@ -1263,7 +1263,7 @@ async function account() {
         h("div", {}, h("p", { class: "team-count" }, h("b", {}, members.length), members.length === 1 ? " person can sign in" : " people can sign in"),
           h("p", { class: "muted small" }, "Add your staff, choose what each person can do, see recent changes.")),
         h("a", { class: "btn small", href: "#/team" }, "Manage team")))] : null,
-    h("h2", {}, "Email reminders"),
+    h("h2", {}, "Emails"),
     remindersCard(siteRow),
     h("h2", {}, "This device"),
     alertsCard(siteRow?.alert_push),
@@ -1461,12 +1461,11 @@ const THANKS_BODY = "Hi {first_name},\n\nThanks for getting in touch with {busin
 function remindersCard(siteRow) {
   const s = state.site;
   const box = h("div", { class: "card" }, h("p", { class: "muted" }, "Loading…"));
-  if (siteRow && siteRow.reminders_on === false) {
-    fill(box, h("p", { class: "muted" }, `Email reminders are switched off for ${s.name}. Ask Better Tym if you'd like them.`));
-    return box;
-  }
+  const remindersOn = !(siteRow && siteRow.reminders_on === false);
+  const mainAddress = (siteRow?.notify_email || "").toLowerCase() === (session.user.email || "").toLowerCase();
   const zone = (TIMEZONES.find(([v]) => v === siteRow?.timezone) || [null, "Eastern"])[1];
-  db.get(`reminder_prefs?select=follow_ups,weekly,send_hour,weekly_day&site_id=eq.${s.id}`).catch(() => []).then(([row]) => {
+  db.get(`reminder_prefs?select=new_leads,follow_ups,weekly,send_hour,weekly_day&site_id=eq.${s.id}`).catch(() => []).then(([row]) => {
+    const nl = h("input", { type: "checkbox", id: "rem-leads", checked: mainAddress || !!row?.new_leads, disabled: mainAddress });
     const fu = h("input", { type: "checkbox", id: "rem-fu", checked: !!row?.follow_ups });
     const wk = h("input", { type: "checkbox", id: "rem-wk", checked: !!row?.weekly });
     const hourName = (n) => (n === 0 ? "12 AM" : n === 12 ? "Noon" : n < 12 ? `${n} AM` : `${n - 12} PM`);
@@ -1476,20 +1475,19 @@ function remindersCard(siteRow) {
     const save = async (e) => {
       try {
         await request(`${CFG.url}/rest/v1/reminder_prefs?on_conflict=user_id,site_id`, {
-          method: "POST", body: JSON.stringify({ site_id: s.id, follow_ups: fu.checked, weekly: wk.checked, send_hour: +hour.value, weekly_day: +day.value }),
+          method: "POST",
+          body: JSON.stringify({ site_id: s.id, new_leads: mainAddress ? !!row?.new_leads : nl.checked, follow_ups: fu.checked, weekly: wk.checked, send_hour: +hour.value, weekly_day: +day.value }),
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         });
         sample.hidden = !(fu.checked || wk.checked);
         timing.hidden = !(fu.checked || wk.checked);
         dayBox.hidden = !wk.checked;
-        toast(e.target.type === "checkbox" ? (e.target.checked ? "Turned on. They'll come to your email." : "Turned off.")
+        toast(e.target === nl ? (nl.checked ? "You'll get an email for every new lead." : "Lead emails turned off.")
+          : e.target.type === "checkbox" ? (e.target.checked ? "Turned on. They'll come to your email." : "Turned off.")
           : `Saved. ${wk.checked ? `Summary on ${day.selectedOptions[0].text}s, ` : ""}${hour.selectedOptions[0].text} ${zone} time.`);
       } catch (x) { if (e.target.type === "checkbox") e.target.checked = !e.target.checked; toast(x.message, true); }
     };
-    fu.addEventListener("change", save);
-    wk.addEventListener("change", save);
-    hour.addEventListener("change", save);
-    day.addEventListener("change", save);
+    for (const el of [nl, fu, wk, hour, day]) el.addEventListener("change", save);
     const dayBox = h("div", { class: "field", hidden: !row?.weekly }, h("label", { class: "label", for: "rem-day" }, "Weekly summary on"), day);
     const timing = h("div", { class: "form-grid", hidden: !(row?.follow_ups || row?.weekly) }, h("div", { class: "two" },
       h("div", { class: "field" }, h("label", { class: "label", for: "rem-hour" }, `Send at (${zone} time)`), hour), dayBox));
@@ -1500,12 +1498,16 @@ function remindersCard(siteRow) {
       finally { sample.disabled = false; }
     };
     fill(box,
-      h("p", { class: "muted", style: "margin-top:0" }, `Off unless you turn them on. They go to ${session.user.email}, at the time you pick.`),
-      h("label", { class: "check", for: "rem-fu" }, fu, h("span", {}, "Follow-ups due", h("span", { class: "help-inline" }, "On days someone's due for a follow-up, a list of who.")) ),
-      h("label", { class: "check", for: "rem-wk" }, wk, h("span", {}, "Weekly summary", h("span", { class: "help-inline" }, "New leads, follow-ups and website changes for the week."))),
-      timing,
-      sample,
-      h("p", { class: "muted small", style: "margin:12px 0 0" }, "For one person at an exact time, give their follow-up a time on their customer profile."));
+      h("p", { class: "muted", style: "margin-top:0" }, `Off unless you turn them on. They go to ${session.user.email}.`),
+      h("label", { class: "check", for: "rem-leads" }, nl, h("span", {}, "New leads", h("span", { class: "help-inline" },
+        mainAddress ? "Already on: this is the site's main address for lead emails." : "An email for every new message from the website form, with a reply button."))),
+      remindersOn ? [
+        h("label", { class: "check", for: "rem-fu" }, fu, h("span", {}, "Follow-ups due", h("span", { class: "help-inline" }, "On days someone's due for a follow-up, a list of who."))),
+        h("label", { class: "check", for: "rem-wk" }, wk, h("span", {}, "Weekly summary", h("span", { class: "help-inline" }, "New leads, follow-ups and website changes for the week."))),
+        timing,
+        sample,
+        h("p", { class: "muted small", style: "margin:12px 0 0" }, "For one person at an exact time, give their follow-up a time on their customer profile."),
+      ] : h("p", { class: "muted small", style: "margin:4px 0 0" }, `Reminder emails are switched off for ${s.name}. Ask Better Tym if you'd like them.`));
   });
   return box;
 }
