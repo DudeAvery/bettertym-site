@@ -36,7 +36,7 @@ jobs:
 
       - name: Publish to main
         run: |
-          rsync -a --delete --exclude .git dist/ live/
+          rsync -a --checksum --delete --exclude .git dist/ live/
           cd live
           git config user.name "Better Tym build"
           git config user.email "build@bettertym.com"
