@@ -7,6 +7,9 @@ const CFG = Object.assign({
   key: "sb_publishable_YIUtbnmE5oMqjRXOuPiUew_1uMOJGax",
 }, window.BT_CONFIG || {});
 
+// Filled in with the release's commit when the site is built, so Account can show which version is running.
+const BUILD = "4bcec84";
+window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];
 const $main = document.getElementById("main");
@@ -35,7 +38,10 @@ function fill(el, ...kids) {
   el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false).map((k) => (k instanceof Node ? k : document.createTextNode(String(k)))));
   return el;
 }
+let typed = false; // has the person typed anything on this screen?
+document.addEventListener("input", () => { typed = true; });
 function page(...kids) {
+  typed = false;
   $main.replaceChildren(...kids.flat(Infinity).filter(Boolean));
   window.scrollTo(0, 0);
   $main.focus({ preventScroll: true });
@@ -1045,7 +1051,8 @@ async function account() {
       h("dt", {}, "Signed in as"), h("dd", {}, session.user.email),
       h("dt", {}, "Website"), h("dd", {}, s.name),
       h("dt", {}, "Your access"), h("dd", {}, roleName(s.role)),
-      h("dt", {}, "Lead emails go to"), h("dd", {}, siteRow?.notify_email || "Not set"))),
+      h("dt", {}, "Lead emails go to"), h("dd", {}, siteRow?.notify_email || "Not set"),
+      h("dt", {}, "Portal version"), h("dd", {}, BUILD.startsWith("__") ? "development" : BUILD))),
     siteSwitcher(),
     h("h2", {}, "Ask Better Tym"),
     h("p", { class: "muted" }, "For anything you can't change yourself.", s.edits_per_month ? ` Your plan includes ${s.edits_per_month} a month; ${thisMonth} used so far.` : ""),
@@ -1254,5 +1261,17 @@ async function boot() {
   }
 }
 
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+// Offline support. When a new version of the portal arrives, switch to it right away,
+// unless the person is in the middle of typing something.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloading) return;
+    if (typed) return toast("A new version of the portal is ready. It loads the next time you open it.");
+    reloading = true;
+    location.reload();
+  });
+}
 boot();
