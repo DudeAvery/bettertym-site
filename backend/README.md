@@ -8,8 +8,9 @@ It is not part of the website: `build.py` never copies it into `dist/`.
 
 | Function | What it does | Secrets it reads |
 |---|---|---|
-| `form` | Every client site's contact form posts here. Spam checks (hidden field, optional Turnstile, 30-per-10-minutes flood limit), saves the lead and contact, emails the client. | `RESEND_API_KEY`, optional `TURNSTILE_SECRET_KEY`, `ALERT_FROM_ADDRESS` |
+| `form` | Every client site's contact form posts here. Spam checks (hidden field, optional Turnstile, 30-per-10-minutes flood limit), saves the lead and contact, emails the client, then asks `push` to alert the client's devices. | `RESEND_API_KEY`, optional `TURNSTILE_SECRET_KEY`, `ALERT_FROM_ADDRESS` |
 | `login` | Emails an invited person a sign-in code and one-tap link. Uninvited addresses get the same answer and no email. 5 codes per address per hour. | `RESEND_API_KEY`, optional `LOGIN_FROM_ADDRESS`, `PORTAL_URL` |
+| `push` | Lead alerts on phones and computers (web push). Gives a signed-in device the public key, sends test alerts, and (called by `form` with the service key) alerts everyone on a site about a new lead. Its key pair is created once and kept in Supabase Vault. Clears devices that have unsubscribed. | none (keys live in Vault) |
 | `health` | Hourly check of the form service, the portal and every client site. Records results for the Admin screen and emails Better Tym when something goes down or comes back. Runs at 7 minutes past every hour, scheduled in the database (pg_cron job `health-check`). | `RESEND_API_KEY`, optional `HEALTH_ALERT_TO` (defaults to dude@bettertym.com) |
 | `content` | Loads a site's editable content for the portal, checks edits against `content/fields.yml`, publishes them to GitHub as one commit, lists and restores past versions. | `GITHUB_TOKEN` (fine-grained, Contents read and write on the site's repo) |
 
@@ -30,6 +31,7 @@ supabase functions deploy content --no-verify-jwt --project-ref zrwveutuuikapjsp
 - `admin_overview`: the Better Tym admin screen's per-site counts.
 - `db_tuneup`: an index for every foreign key, a primary key on the sign-in log, and staff rules split by action so they don't overlap the read rules.
 - `health_checks`: results table, the once-per-5-minutes guard, `admin_health` for the Admin screen, and the hourly `health-check` schedule.
+- `push_alerts`: per-client switches (`alert_push`, `alert_preview`), `push_subscriptions` (each person's devices; only they can see or remove them), `push_register`, and the service-only helpers the `push` function uses, including the Vault-held keys.
 - `crm_profiles`: customer profiles. Notes record who wrote them, only a note's words can be edited, and `crm_contacts` lists a site's customers with search, status and follow-up filters and message counts.
 
 ## Adding a client site

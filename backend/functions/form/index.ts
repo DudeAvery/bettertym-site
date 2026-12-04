@@ -1,8 +1,10 @@
 // Better Tym form endpoint: every client site's forms post here.
-// Checks for spam, saves the lead and contact, emails the client.
+// Checks for spam, saves the lead and contact, emails the client, and sends lead alerts to their devices.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false },
 });
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
@@ -139,7 +141,7 @@ Deno.serve(async (req) => {
     if ((count ?? 0) >= FLOOD_LIMIT) spam = true;
   }
 
-  const { error } = await db.rpc("record_lead", {
+  const { data: saved, error } = await db.rpc("record_lead", {
     p_site_slug: site.slug, p_form: lead.form, p_page: lead.page, p_name: lead.name, p_email: lead.email,
     p_phone: lead.phone, p_message: lead.message, p_fields: extra, p_is_spam: spam,
   });
@@ -148,6 +150,20 @@ Deno.serve(async (req) => {
     return reply({ success: false, error: "That didn't save. Please try again." }, 500, origin);
   }
 
-  if (!spam) await sendAlert(site, lead, extra);
+  if (!spam) {
+    await sendAlert(site, lead, extra);
+    // Phone and computer alerts. Finishes after the visitor has their answer.
+    const alerts = fetch(`${SUPABASE_URL}/functions/v1/push`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "lead", site_id: site.id, lead_id: saved?.[0]?.lead_id,
+        name: lead.name, email: lead.email, phone: lead.phone, message: lead.message,
+      }),
+    }).then(async (r) => { if (!r.ok) console.error("lead alert failed", r.status, await r.text()); })
+      .catch((e) => console.error("lead alert failed", e));
+    const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+    if (runtime?.waitUntil) runtime.waitUntil(alerts); else await alerts;
+  }
   return reply({ success: true }, 200, origin); // spam gets the same answer, so bots learn nothing
 });

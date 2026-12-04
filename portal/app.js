@@ -188,6 +188,7 @@ async function refreshLeadCount() {
   } catch { b.hidden = true; }
 }
 async function signOut() {
+  await alertsOff().catch(() => {});
   if (session) { try { await authPost("logout", {}, session.access_token); } catch { /* signing out anyway */ } }
   session = null;
   store.clear();
@@ -302,6 +303,7 @@ async function home() {
     h("p", { class: "lede" }, roleName(s.role), " · ", h("a", { href: s.live_url, target: "_blank", rel: "noopener" }, "View the live site ↗")),
     siteSwitcher(),
     canEdit() ? h("p", {}, h("a", { class: "btn big", href: "#/edit" }, "Edit my site")) : null,
+    alertsPrompt(),
     h("div", { class: "grid" },
       h("a", { class: "card stat", href: "#/leads" }, leadsBox, h("span", {}, "New leads")),
       h("a", { class: "card stat", href: "#/customers?f=due" }, dueBox, h("span", {}, "Follow-ups due")),
@@ -1066,13 +1068,130 @@ async function saveAsCustomer(l) {
   } catch (e) { toast(crmError(e), true); }
 }
 
+// ---------- lead alerts (web push) ----------
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function deviceName() {
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (isIOS()) return "iPad";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Android phone" : "Android tablet";
+  const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const os = /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux" : "";
+  return os ? `${browser} on ${os}` : browser;
+}
+const b64urlBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+function sameKey(buf, key) {
+  if (!buf) return true;
+  const a = new Uint8Array(buf), b = b64urlBytes(key);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+async function pushReg() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return null;
+  try { return (await navigator.serviceWorker.getRegistration()) || null; } catch { return null; }
+}
+// "ios-install", "unsupported", "blocked", "off" or "on"
+async function alertState() {
+  if (isIOS() && !isStandalone()) return { state: "ios-install" };
+  const reg = await pushReg();
+  if (!reg || !reg.pushManager) return { state: "unsupported" };
+  if (Notification.permission === "denied") return { state: "blocked", reg };
+  const sub = await reg.pushManager.getSubscription().catch(() => null);
+  return { state: sub && Notification.permission === "granted" ? "on" : "off", reg, sub };
+}
+async function alertsOn() {
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new Error(perm === "denied" ? "Notifications are blocked. Allow them for the portal in your phone or browser settings, then try again." : "Alerts weren't turned on.");
+  const reg = await pushReg();
+  if (!reg) throw new Error("This browser can't show lead alerts.");
+  const { public_key } = await fn("push", { action: "key" });
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !sameKey(sub.options?.applicationServerKey, public_key)) { await sub.unsubscribe(); sub = null; }
+  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlBytes(public_key) });
+  const j = sub.toJSON();
+  await db.rpc("push_register", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_device: deviceName() });
+  localStorage.setItem("bt.alerts", "on");
+  return sub;
+}
+async function alertsOff(sub) {
+  if (!sub) { const reg = await pushReg(); sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null; }
+  localStorage.removeItem("bt.alerts");
+  if (!sub) return;
+  const endpoint = sub.endpoint;
+  await sub.unsubscribe().catch(() => {});
+  if (session) await db.del(`push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`).catch(() => {});
+}
+
+function alertsCard(siteAlertsOn) {
+  const box = h("div", { class: "card" }, h("h3", {}, "Lead alerts"), h("p", { class: "muted" }, "Checking this device…"));
+  const draw = async () => {
+    const [{ state: st, sub }, devices] = await Promise.all([alertState(), db.get("push_subscriptions?select=id,endpoint,device,created_at,last_sent_at&order=created_at").catch(() => [])]);
+    const busy = (btn, label, job) => async () => {
+      btn.disabled = true; btn.textContent = label;
+      try { await job(); } catch (x) { toast(x.message, true); }
+      draw();
+    };
+    const on = h("button", { class: "btn", type: "button" }, "Turn on lead alerts");
+    on.onclick = busy(on, "Turning on…", async () => { await alertsOn(); toast("Lead alerts are on for this device."); });
+    const test = h("button", { class: "btn small", type: "button" }, "Send a test alert");
+    test.onclick = busy(test, "Sending…", async () => {
+      const r = await fn("push", { action: "test", endpoint: sub?.endpoint });
+      toast(r.sent ? "Test alert sent. It should pop up in a few seconds." : "The test alert didn't go through. Turn alerts off and on again.", !r.sent);
+    });
+    const off = h("button", { class: "btn ghost small", type: "button" }, "Turn off on this device");
+    off.onclick = busy(off, "Turning off…", async () => { await alertsOff(sub); toast("Lead alerts are off for this device."); });
+    const say = {
+      "ios-install": "On iPhone and iPad, alerts work in the portal app on your Home Screen. Add it with the steps below, open the portal from your Home Screen, then turn alerts on here.",
+      unsupported: "This browser can't show lead alerts. Use Chrome, Edge or Safari, or the portal app on your phone.",
+      blocked: "Notifications are blocked for the portal on this device. Allow them in your phone or browser settings, then come back here.",
+      off: "Get a notification on this device the moment someone fills in your website's form.",
+      on: "Alerts are on for this device. Tapping one opens the lead.",
+    }[st];
+    const mine = devices.filter((d) => d.endpoint !== sub?.endpoint);
+    fill(box,
+      h("h3", {}, "Lead alerts"),
+      siteAlertsOn === false ? banner(`Lead alerts are switched off for ${state.site.name}. Ask Better Tym to switch them on.`, "") : null,
+      h("p", { class: st === "on" ? "" : "muted" }, say),
+      st === "off" ? on : null,
+      st === "on" ? h("div", { class: "row" }, test, off) : null,
+      mine.length ? [h("p", { class: "muted small", style: "margin:14px 0 4px" }, "Also getting alerts:"),
+        h("ul", { class: "list" }, mine.map((d) => h("li", {}, h("div", { class: "item" },
+          h("span", { class: "grow" }, h("span", { class: "title" }, d.device || "A device"), h("span", { class: "sub" }, `Added ${fmtWhen(d.created_at)}`)),
+          h("button", { class: "linkbtn small", type: "button", onclick: async () => {
+            try { await db.del(`push_subscriptions?id=eq.${d.id}`); toast("That device won't get alerts anymore."); draw(); } catch (x) { toast(x.message, true); }
+          } }, "Stop")))))] : null);
+  };
+  draw().catch(() => fill(box, h("h3", {}, "Lead alerts"), h("p", { class: "muted" }, "Couldn't check this device. Try again later.")));
+  return box;
+}
+
+// A one-time nudge on Home for people who haven't turned alerts on yet.
+function alertsPrompt() {
+  const box = h("div", { hidden: true });
+  if (localStorage.getItem("bt.alerts") || localStorage.getItem("bt.alertsPrompt")) return box;
+  alertState().then(({ state: st }) => {
+    if (st !== "off") return;
+    const yes = h("button", { class: "btn small", type: "button" }, "Turn on alerts");
+    yes.onclick = async () => {
+      yes.disabled = true;
+      try { await alertsOn(); toast("Lead alerts are on for this device."); box.hidden = true; }
+      catch (x) { toast(x.message, true); yes.disabled = false; }
+    };
+    fill(box, h("div", { class: "card prompt" },
+      h("p", {}, h("b", {}, "Get a buzz when a lead comes in."), " Turn on alerts and this device will show new messages the moment they arrive."),
+      h("div", { class: "row" }, yes, h("button", { class: "btn ghost small", type: "button", onclick: () => { localStorage.setItem("bt.alertsPrompt", "no"); box.hidden = true; } }, "Not now"))));
+    box.hidden = false;
+  }).catch(() => {});
+  return box;
+}
+
 // ---------- account and Ask Better Tym ----------
 async function account() {
   if (!state.site) return noSite();
   const s = state.site;
   page(h("h1", {}, "Account"), h("p", { class: "loading" }, "Loading…"));
   const [siteRow, members, reqs] = await Promise.all([
-    db.get(`sites?select=notify_email&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
+    db.get(`sites?select=notify_email,alert_push&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
     ["owner", "staff"].includes(s.role) ? db.get(`site_members?select=email,role&site_id=eq.${s.id}&order=email`).catch(() => []) : Promise.resolve(null),
     db.get(`requests?select=id,body,status,created_at&site_id=eq.${s.id}&order=created_at.desc&limit=20`).catch(() => []),
   ]);
@@ -1105,6 +1224,7 @@ async function account() {
       h("span", { class: `pill ${r.status === "done" ? "ok" : ""}` }, { open: "Waiting", in_progress: "In progress", done: "Done" }[r.status]))))) : null,
     members ? [h("h2", {}, "Team"), h("ul", { class: "list card" }, members.map((m) => h("li", {}, h("div", { class: "item" }, h("span", { class: "grow" }, m.email || "—"), h("span", { class: "pill" }, roleName(m.role))))))] : null,
     h("h2", {}, "This device"),
+    alertsCard(siteRow?.alert_push),
     installCard(),
     h("button", { class: "btn ghost", onclick: signOut }, "Sign out"));
 }
@@ -1207,6 +1327,8 @@ async function adminSite(id) {
   const live = h("input", { id: "s-live", value: s.live_url || "" });
   const plan = h("input", { id: "s-plan", value: s.plan || "" });
   const edits = h("input", { id: "s-edits", inputmode: "numeric", value: s.edits_per_month ?? "" });
+  const pushOn = h("input", { type: "checkbox", id: "s-push", checked: s.alert_push !== false });
+  const preview = h("input", { type: "checkbox", id: "s-preview", checked: s.alert_preview !== false });
   const fld = (id, label, input, help) => h("div", { class: "field" }, h("label", { class: "label", for: id }, label), help ? h("span", { class: "help" }, help) : null, input);
   page(back("#/admin", "Admin"), h("h1", {}, s.name),
     h("form", {
@@ -1218,6 +1340,7 @@ async function adminSite(id) {
           allowed_origins: origins.value.split(",").map((x) => x.trim()).filter(Boolean),
           live_url: live.value.trim() || null, plan: plan.value.trim() || null,
           edits_per_month: edits.value.trim() ? Number(edits.value) : null,
+          alert_push: pushOn.checked, alert_preview: preview.checked,
         };
         try { await db.patch(`sites?id=eq.${s.id}`, patch); toast("Saved."); await loadSites(); } catch (x) { toast(x.message, true); }
       },
@@ -1227,6 +1350,8 @@ async function adminSite(id) {
     fld("s-live", "Live site address", live),
     fld("s-plan", "Plan", plan),
     fld("s-edits", "Better Tym edits a month", edits),
+    h("label", { class: "check", for: "s-push" }, pushOn, "Send lead alerts to their phones and computers"),
+    h("label", { class: "check", for: "s-preview" }, preview, "Show the message on the lock screen (off: just \"New lead\")"),
     h("p", { class: "muted small" }, `Content: ${s.repo || "not set"} · ${s.branch} · ${s.content_path}`),
     h("button", { class: "btn", type: "submit" }, "Save")),
     h("h2", {}, "People"),
