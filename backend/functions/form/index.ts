@@ -66,8 +66,14 @@ async function turnstileOk(token: string, ip: string): Promise<boolean> {
   }
 }
 
-async function sendAlert(site: { name: string; notify_email: string }, lead: Record<string, string>, extra: Record<string, string>) {
-  if (!RESEND_API_KEY || !site.notify_email) return;
+// The lead email: to the site's main address, and to everyone on the team who turned on
+// "Email me new leads". One email each, so nobody sees the others' addresses or gets two.
+async function sendAlert(site: { id: string; name: string; notify_email: string | null }, lead: Record<string, string>, extra: Record<string, string>) {
+  if (!RESEND_API_KEY) return;
+  const { data: team } = await db.rpc("lead_email_recipients", { p_site: site.id });
+  const to = [...new Set([site.notify_email, ...((team ?? []) as { email: string }[]).map((r) => r.email)]
+    .filter((e): e is string => Boolean(e)).map((e) => e.trim().toLowerCase()))].slice(0, 50);
+  if (!to.length) return;
   const who = lead.name || lead.email || lead.phone || "Someone";
   const rows: [string, string][] = [
     ["Name", lead.name], ["Email", lead.email], ["Phone", lead.phone],
@@ -77,18 +83,17 @@ async function sendAlert(site: { name: string; notify_email: string }, lead: Rec
   const html = `<table cellpadding="6" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#11151F">` +
     rows.map(([k, v]) => `<tr><td valign="top" style="color:#555;white-space:nowrap"><b>${esc(k)}</b></td><td>${esc(v).replace(/\n/g, "<br>")}</td></tr>`).join("") +
     `</table><p style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#777">Sent by your website through Better Tym. Reply to this email to answer ${esc(who)}.</p>`;
-  const payload: Record<string, unknown> = {
+  const base: Record<string, unknown> = {
     from: `${site.name} website <${ALERT_FROM}>`,
-    to: [site.notify_email],
     subject: `New message from ${who}`,
     text, html,
   };
-  if (EMAIL_RE.test(lead.email)) payload.reply_to = lead.email;
+  if (EMAIL_RE.test(lead.email)) base.reply_to = lead.email;
   try {
-    const r = await fetch("https://api.resend.com/emails", {
+    const r = await fetch("https://api.resend.com/emails/batch", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(to.map((addr) => ({ ...base, to: [addr] }))),
     });
     if (!r.ok) console.error("alert email failed", r.status, await r.text());
   } catch (e) {
