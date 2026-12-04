@@ -224,6 +224,12 @@ def main():
     portal = os.path.join(ROOT, "portal")
     if os.path.isdir(portal):
         shutil.copytree(portal, os.path.join(DIST, "portal"))
+        # Stamp the release into the portal so its Account screen can show which version is running
+        app = os.path.join(DIST, "portal", "app.js")
+        with open(app, encoding="utf-8") as f:
+            code = f.read()
+        with open(app, "w", encoding="utf-8") as f:
+            f.write(code.replace('"__BUILD__"', json.dumps(os.environ.get("GITHUB_SHA", "local")[:7]), 1))
     # Lets the portal see when a publish has gone live
     write("version.json", json.dumps({"commit": os.environ.get("GITHUB_SHA", "local")}) + "\n")
     print("Built bettertym.com into dist/")
