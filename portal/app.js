@@ -8,7 +8,7 @@ const CFG = Object.assign({
 }, window.BT_CONFIG || {});
 
 // Filled in with the release's commit when the site is built, so Account can show which version is running.
-const BUILD = "064103d";
+const BUILD = "a749658";
 window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];
@@ -162,8 +162,18 @@ async function sendCode(email) {
 const state = { sites: [], site: null };
 let edit = null;
 const isStaff = () => state.sites.some((s) => s.role === "staff");
-const canEdit = () => ["staff", "owner", "editor"].includes(state.site?.role);
-const roleName = (r) => ({ staff: "Better Tym staff", owner: "Owner", editor: "Editor", viewer: "View only" })[r] || r;
+const canEdit = () => ["staff", "owner", "editor"].includes(state.site?.role); // the website
+const canWork = () => ["staff", "owner", "editor", "leads"].includes(state.site?.role); // leads and customers
+const isOwner = () => ["staff", "owner"].includes(state.site?.role); // team, export, import, delete on request
+const ROLES = [
+  ["owner", "Owner", "Everything: the website, leads, customers, the team, exports and deleting someone's information."],
+  ["editor", "Website & leads", "Edits the website and works leads and customers."],
+  ["leads", "Leads & customers", "Sees and follows up on leads and customers. Can't change the website."],
+  ["viewer", "View only", "Sees leads and customers. Can't change anything."],
+];
+const roleName = (r) => (r === "staff" ? "Better Tym staff" : (ROLES.find(([k]) => k === r) || [r, r])[1]);
+const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString()} ${Number(n) === 1 ? one : many}`;
+const listWords = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
 function chrome(on) {
   document.getElementById("top").hidden = !on;
@@ -171,6 +181,7 @@ function chrome(on) {
   document.body.classList.toggle("no-tabs", !on);
   document.getElementById("site-name").textContent = on ? state.site?.name || "" : "";
   document.getElementById("admin-tab").hidden = !(on && isStaff());
+  document.querySelector('.tabs [data-tab="edit"]').hidden = on && !!state.site && !canEdit();
 }
 async function loadSites() {
   state.sites = await db.rpc("my_sites");
@@ -797,6 +808,7 @@ async function leads(filter = "new") {
   page(h("h1", {}, "Leads"),
     h("p", { class: "lede" }, "Messages from your website's forms. You also get each one by email."),
     h("nav", { class: "filters", "aria-label": "Show" }, chips.map(([k, label]) => h("a", { href: `#/leads?f=${k}`, "aria-current": String(k === filter) }, label))),
+    isOwner() ? h("p", { class: "row", style: "margin:-4px 0 12px" }, h("button", { class: "btn ghost small", type: "button", onclick: () => exportDialog("leads", exportLeads) }, "Export leads")) : null,
     rows.length
       ? h("ul", { class: "list card" }, rows.map((l) => h("li", {}, h("a", { class: "item", href: `#/lead/${l.id}` },
           h("span", { class: `dot ${l.handled ? "off" : ""}`, "aria-hidden": "true" }),
@@ -823,15 +835,17 @@ async function lead(id) {
     l.message ? h("div", { class: "card" }, h("h3", {}, "Message"), h("p", { class: "message" }, l.message)) : null,
     others.length > 1 ? h("p", { class: "muted small" }, `${others.length} messages from this person so far.`) : null,
     l.contact_id ? h("p", {}, h("a", { class: "btn ghost small", href: `#/customer/${l.contact_id}` }, "Open customer profile →"))
-      : !l.is_spam && canEdit() ? h("p", {}, h("button", { class: "btn ghost small", type: "button", onclick: () => saveAsCustomer(l) }, "Save as a customer")) : null,
+      : !l.is_spam && canWork() ? h("p", {}, h("button", { class: "btn ghost small", type: "button", onclick: () => saveAsCustomer(l) }, "Save as a customer")) : null,
     h("div", { class: "row" },
       l.email ? h("a", { class: "btn", href: `mailto:${l.email}?subject=${encodeURIComponent(`Re: your message to ${site.name}`)}` }, "Reply by email") : null,
       l.phone ? h("a", { class: "btn ghost", href: `tel:${l.phone.replace(/[^\d+]/g, "")}` }, "Call") : null),
-    canEdit() ? h("p", { class: "row", style: "margin-top:16px" },
+    canWork() ? h("p", { class: "row", style: "margin-top:16px" },
       l.handled ? h("button", { class: "btn ghost small", onclick: () => set({ handled: false }, "Marked as new.") }, "Mark as new")
         : h("button", { class: "btn ghost small", onclick: () => set({ handled: true }, "Marked handled.") }, "Mark handled"),
       l.is_spam ? h("button", { class: "btn ghost small", onclick: () => set({ is_spam: false }, "Moved back to leads.") }, "Not spam")
-        : h("button", { class: "btn ghost small", onclick: () => set({ is_spam: true }, "Moved to spam.") }, "This is spam")) : null);
+        : h("button", { class: "btn ghost small", onclick: () => set({ is_spam: true }, "Moved to spam.") }, "This is spam")) : null,
+    isOwner() ? h("p", { class: "danger-zone" }, h("button", { class: "linkbtn small danger-link", type: "button",
+      onclick: () => forgetPerson({ lead: l.id, name: l.name || l.email || l.phone || "this person", after: "#/leads" }) }, "Delete everything from this person…")) : null);
 }
 
 // ---------- customers (the mini CRM) ----------
@@ -890,8 +904,11 @@ async function customers(qs) {
       h("span", { class: "tags" }, statusPill(c.status), followPill(c.follow_up_on), (c.tags || []).slice(0, 3).map((t) => h("span", { class: "tag" }, t)))),
     h("span", { class: "when" }, fmtWhen(c.last_message_at || c.updated_at))));
   page(
-    h("div", { class: "spread" }, h("h1", {}, "Customers"), canEdit() ? h("a", { class: "btn small", href: "#/customer/new" }, "+ Add") : null),
+    h("div", { class: "spread" }, h("h1", {}, "Customers"), canWork() ? h("a", { class: "btn small", href: "#/customer/new" }, "+ Add") : null),
     h("p", { class: "lede" }, "Everyone who's filled in a form on your site, plus anyone you add."),
+    isOwner() ? h("p", { class: "row", style: "margin:-6px 0 14px" },
+      h("a", { class: "btn ghost small", href: "#/import" }, "Import"),
+      h("button", { class: "btn ghost small", type: "button", onclick: () => exportDialog("customers", exportCustomers) }, "Export")) : null,
     h("form", { class: "search", role: "search", onsubmit: (e) => { e.preventDefault(); location.hash = customersHref(filter, search.value.trim()); } },
       h("label", { class: "sr-only", for: "cust-q" }, "Search customers"), search, h("button", { class: "btn small", type: "submit" }, "Search")),
     h("nav", { class: "filters", "aria-label": "Show" }, CUST_FILTERS.map(([k, label]) => h("a", { href: customersHref(k, words), "aria-current": String(k === filter) }, label))),
@@ -919,7 +936,7 @@ async function customers(qs) {
 
 async function newCustomer() {
   if (!state.site) return noSite();
-  if (!canEdit()) { location.hash = "#/customers"; return; }
+  if (!canWork()) { location.hash = "#/customers"; return; }
   const s = state.site;
   const name = h("input", { type: "text", id: "c-name", autocomplete: "off", maxlength: "200" });
   const email = h("input", { type: "email", id: "c-email", autocomplete: "off", maxlength: "320" });
@@ -954,7 +971,7 @@ async function customer(id) {
     db.get(`contact_notes?select=id,body,author_id,author_email,created_at&contact_id=eq.${c.id}&order=created_at.desc&limit=200`),
     db.get(`leads?select=id,form,message,created_at,handled,is_spam&contact_id=eq.${c.id}&order=created_at.desc&limit=100`),
   ]);
-  const can = canEdit();
+  const can = canWork();
   const reload = () => customer(id);
 
   // Details: a form for people who can edit, a plain list for view-only logins
@@ -1055,7 +1072,9 @@ async function customer(id) {
       c.phone ? h("a", { class: "btn ghost small", href: `sms:${digitsOf(c.phone)}` }, "Text") : null),
     h("h2", {}, "Details"), details,
     h("h2", {}, "Notes"), notesBlock,
-    h("h2", {}, `Website messages${real.length ? ` (${real.length})` : ""}`), msgBlock);
+    h("h2", {}, `Website messages${real.length ? ` (${real.length})` : ""}`), msgBlock,
+    isOwner() ? h("p", { class: "danger-zone" }, h("button", { class: "linkbtn small danger-link", type: "button",
+      onclick: () => forgetPerson({ contact: c.id, name: who(c), after: "#/customers" }) }, "Delete this person's information…")) : null);
 }
 
 async function saveAsCustomer(l) {
@@ -1199,8 +1218,8 @@ async function account() {
   const s = state.site;
   page(h("h1", {}, "Account"), h("p", { class: "loading" }, "Loading…"));
   const [siteRow, members, reqs] = await Promise.all([
-    db.get(`sites?select=notify_email,alert_push&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
-    ["owner", "staff"].includes(s.role) ? db.get(`site_members?select=email,role&site_id=eq.${s.id}&order=email`).catch(() => []) : Promise.resolve(null),
+    db.get(`sites?select=notify_email,alert_push,reminders_on,timezone&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
+    isOwner() ? db.get(`site_members?select=role&site_id=eq.${s.id}`).catch(() => []) : Promise.resolve(null),
     db.get(`requests?select=id,body,status,created_at&site_id=eq.${s.id}&order=created_at.desc&limit=20`).catch(() => []),
   ]);
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -1230,7 +1249,12 @@ async function account() {
     reqs.length ? h("ul", { class: "list card", style: "margin-top:16px" }, reqs.map((r) => h("li", {}, h("div", { class: "item" },
       h("span", { class: "grow" }, h("span", { class: "sub" }, r.body), h("span", { class: "when" }, fmtWhen(r.created_at))),
       h("span", { class: `pill ${r.status === "done" ? "ok" : ""}` }, { open: "Waiting", in_progress: "In progress", done: "Done" }[r.status]))))) : null,
-    members ? [h("h2", {}, "Team"), h("ul", { class: "list card" }, members.map((m) => h("li", {}, h("div", { class: "item" }, h("span", { class: "grow" }, m.email || "—"), h("span", { class: "pill" }, roleName(m.role))))))] : null,
+    members ? [h("h2", {}, "Team"), h("a", { class: "card stat", href: "#/team" },
+      h("span", { class: "row", style: "justify-content:space-between" }, h("span", {}, h("b", { style: "display:inline;font-size:28px" }, members.length), " ",
+        members.length === 1 ? "person can sign in" : "people can sign in"), h("span", { class: "btn small" }, "Manage team")),
+      h("span", {}, "Add your staff, choose what each person can do, see recent changes."))] : null,
+    h("h2", {}, "Email reminders"),
+    remindersCard(siteRow),
     h("h2", {}, "This device"),
     alertsCard(siteRow?.alert_push),
     installCard(),
@@ -1277,11 +1301,13 @@ async function adminRequests() {
 }
 async function adminActivity() {
   if (staffOnly()) return;
-  const [pubs, ls] = await Promise.all([
+  const [pubs, ls, acts] = await Promise.all([
     db.get("publishes?select=summary,created_at,user_email,kind,sites(name)&order=created_at.desc&limit=40"),
     db.get("leads?select=id,name,email,created_at,is_spam,sites(name)&order=created_at.desc&limit=40"),
+    db.get("activity_log?select=summary,created_at,user_email,kind,sites(name)&order=created_at.desc&limit=40").catch(() => []),
   ]);
   const items = [
+    ...acts.map((a) => ({ at: a.created_at, title: `${a.sites?.name}: ${a.summary}`, sub: a.user_email || "" })),
     ...pubs.map((p) => ({ at: p.created_at, title: `${p.sites?.name}: ${p.kind === "restore" ? "restored a version" : "published"}`, sub: `${p.summary} · ${p.user_email || ""}` })),
     ...ls.map((l) => ({ at: l.created_at, title: `${l.sites?.name}: new ${l.is_spam ? "spam" : "lead"}`, sub: l.name || l.email || "", href: `#/lead/${l.id}` })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60);
@@ -1294,7 +1320,7 @@ async function adminInvite() {
   const pending = await db.get("invites?select=id,email,role,is_staff,created_at,sites(name)&used_at=is.null&order=created_at.desc");
   const email = h("input", { id: "inv-email", type: "email", required: true, autocomplete: "off" });
   const site = h("select", { id: "inv-site" }, state.sites.map((s) => h("option", { value: s.id }, s.name)));
-  const role = h("select", { id: "inv-role" }, [["owner", "Owner (can edit, sees team)"], ["editor", "Editor (can edit)"], ["viewer", "View only"]].map(([v, t]) => h("option", { value: v, selected: v === "owner" }, t)));
+  const role = h("select", { id: "inv-role" }, ROLES.map(([v, t]) => h("option", { value: v, selected: v === "owner" }, t)));
   const staff = h("input", { type: "checkbox", id: "inv-staff" });
   page(back("#/admin", "Admin"), h("h1", {}, "Invite someone"),
     h("p", { class: "lede" }, "They get an email with a sign-in code. No passwords."),
@@ -1338,20 +1364,51 @@ async function adminSite(id) {
   const pushOn = h("input", { type: "checkbox", id: "s-push", checked: s.alert_push !== false });
   const preview = h("input", { type: "checkbox", id: "s-preview", checked: s.alert_preview !== false });
   const symbol = h("input", { id: "s-symbol", value: s.alert_symbol ?? "🔔", maxlength: "8", autocomplete: "off", style: "max-width:8rem" });
+  const teamOn = h("input", { type: "checkbox", id: "s-team", checked: s.team_on !== false });
+  const remindOn = h("input", { type: "checkbox", id: "s-remind", checked: s.reminders_on !== false });
+  const tz = h("select", { id: "s-tz" }, TIMEZONES.map(([v, t]) => h("option", { value: v, selected: v === s.timezone }, t)));
+  if (!TIMEZONES.some(([v]) => v === s.timezone)) tz.prepend(h("option", { value: s.timezone, selected: true }, s.timezone));
+  const thanksOn = h("input", { type: "checkbox", id: "s-thanks", checked: !!s.thanks_on });
+  const fromName = h("input", { id: "s-from-name", value: s.thanks_from_name || "", placeholder: s.name, maxlength: "100", autocomplete: "off" });
+  const fromEmail = h("input", { id: "s-from-email", type: "email", value: s.thanks_from_email || "", placeholder: `hello@${s.domain || "theirdomain.com"}`, autocomplete: "off" });
+  const replyTo = h("input", { id: "s-reply-to", type: "email", value: s.thanks_reply_to || "", placeholder: s.notify_email || "", autocomplete: "off" });
+  const subject = h("input", { id: "s-subject", value: s.thanks_subject || "", placeholder: THANKS_SUBJECT, maxlength: "150", autocomplete: "off" });
+  const message = h("textarea", { id: "s-message", rows: 8, maxlength: "3000", placeholder: THANKS_BODY }, s.thanks_body || "");
+  const testBtn = h("button", { class: "btn ghost small", type: "button" }, "Send a test to me");
   const fld = (id, label, input, help) => h("div", { class: "field" }, h("label", { class: "label", for: id }, label), help ? h("span", { class: "help" }, help) : null, input);
+  async function saveSite() {
+    const from = fromEmail.value.trim().toLowerCase(), rt = replyTo.value.trim().toLowerCase();
+    if (from && !EMAIL_RE.test(from)) { toast("Check the thank-you From address.", true); return false; }
+    if (rt && !EMAIL_RE.test(rt)) { toast("Check the Replies go to address.", true); return false; }
+    if (thanksOn.checked && !from) { toast("Add the address thank-you emails come from.", true); return false; }
+    const patch = {
+      notify_email: notify.value.trim() || null,
+      allowed_origins: origins.value.split(",").map((x) => x.trim()).filter(Boolean),
+      live_url: live.value.trim() || null, plan: plan.value.trim() || null,
+      edits_per_month: edits.value.trim() ? Number(edits.value) : null,
+      alert_push: pushOn.checked, alert_preview: preview.checked, alert_symbol: symbol.value.trim(),
+      team_on: teamOn.checked, reminders_on: remindOn.checked, timezone: tz.value,
+      thanks_on: thanksOn.checked, thanks_from_name: fromName.value.trim() || null, thanks_from_email: from || null,
+      thanks_reply_to: rt || null, thanks_subject: subject.value.trim() || null, thanks_body: message.value.trim() || null,
+    };
+    try { await db.patch(`sites?id=eq.${s.id}`, patch); toast("Saved."); await loadSites(); return true; } catch (x) { toast(x.message, true); return false; }
+  }
+  testBtn.onclick = async () => {
+    if (!fromEmail.value.trim()) return toast("Add the From address first.", true);
+    testBtn.disabled = true;
+    try {
+      if (!(await saveSite())) return;
+      const r = await fn("mail", { action: "thanks-test", site_id: s.id });
+      toast(`Test sent to ${r.to}. It says “Hi Dana”.`);
+    } catch (x) { toast(x.message, true); }
+    finally { testBtn.disabled = false; }
+  };
   page(back("#/admin", "Admin"), h("h1", {}, s.name),
     h("form", {
       class: "card",
       onsubmit: async (e) => {
         e.preventDefault();
-        const patch = {
-          notify_email: notify.value.trim() || null,
-          allowed_origins: origins.value.split(",").map((x) => x.trim()).filter(Boolean),
-          live_url: live.value.trim() || null, plan: plan.value.trim() || null,
-          edits_per_month: edits.value.trim() ? Number(edits.value) : null,
-          alert_push: pushOn.checked, alert_preview: preview.checked, alert_symbol: symbol.value.trim(),
-        };
-        try { await db.patch(`sites?id=eq.${s.id}`, patch); toast("Saved."); await loadSites(); } catch (x) { toast(x.message, true); }
+        await saveSite();
       },
     },
     fld("s-notify", "Lead emails go to", notify),
@@ -1362,6 +1419,17 @@ async function adminSite(id) {
     h("label", { class: "check", for: "s-push" }, pushOn, "Send lead alerts to their phones and computers"),
     h("label", { class: "check", for: "s-preview" }, preview, "Show the message on the lock screen (off: just \"New lead\")"),
     fld("s-symbol", "Alert symbol", symbol, "Starts every lead alert so it stands out, like 🔔 New lead: Dana. Leave empty for none."),
+    h("label", { class: "check", for: "s-team" }, teamOn, "Owners can add and remove their own team"),
+    h("label", { class: "check", for: "s-remind" }, remindOn, "Offer email reminders (each person still turns them on for themselves)"),
+    fld("s-tz", "Time zone", tz, "Reminders go out at 8 AM here."),
+    h("h3", { style: "margin-top:24px" }, "Thank-you email"),
+    h("p", { class: "muted small" }, "Goes to everyone who fills in the form, from the client's own address. That address's domain has to be set up in Resend first (its DNS records), or it won't send. One per person per day, and only a plain first name is used."),
+    h("label", { class: "check", for: "s-thanks" }, thanksOn, "Send a thank-you email"),
+    h("div", { class: "form-grid" }, h("div", { class: "two" }, fld("s-from-name", "From name", fromName), fld("s-from-email", "From address", fromEmail))),
+    fld("s-reply-to", "Replies go to", replyTo, "Leave empty to use the lead email address above."),
+    fld("s-subject", "Subject", subject),
+    fld("s-message", "Message", message, "Use {first_name} and {business}. Leave empty for the standard message shown."),
+    h("p", { class: "row" }, testBtn),
     h("p", { class: "muted small" }, `Content: ${s.repo || "not set"} · ${s.branch} · ${s.content_path}`),
     h("button", { class: "btn", type: "submit" }, "Save")),
     h("h2", {}, "People"),
@@ -1372,6 +1440,438 @@ async function adminSite(id) {
         try { await db.del(`site_members?site_id=eq.${s.id}&user_id=eq.${m.user_id}`); toast("Removed."); adminSite(id); } catch (x) { toast(x.message, true); }
       } }, "Remove"))))),
     h("p", {}, h("a", { href: "#/admin/invite" }, "Invite someone")));
+}
+
+// ---------- email reminders (each person opts in) ----------
+const TIMEZONES = [["America/New_York", "Eastern"], ["America/Chicago", "Central"], ["America/Denver", "Mountain"], ["America/Phoenix", "Arizona"],
+  ["America/Los_Angeles", "Pacific"], ["America/Anchorage", "Alaska"], ["Pacific/Honolulu", "Hawaii"]];
+const THANKS_SUBJECT = "Thanks for reaching out to {business}";
+const THANKS_BODY = "Hi {first_name},\n\nThanks for getting in touch with {business}. We got your message and we'll get back to you soon.\n\nIf anything else comes to mind, just reply to this email.\n\n{business}";
+
+function remindersCard(siteRow) {
+  const s = state.site;
+  const box = h("div", { class: "card" }, h("p", { class: "muted" }, "Loading…"));
+  if (siteRow && siteRow.reminders_on === false) {
+    fill(box, h("p", { class: "muted" }, `Email reminders are switched off for ${s.name}. Ask Better Tym if you'd like them.`));
+    return box;
+  }
+  const zone = (TIMEZONES.find(([v]) => v === siteRow?.timezone) || [null, "Eastern"])[1];
+  db.get(`reminder_prefs?select=follow_ups,weekly&site_id=eq.${s.id}`).catch(() => []).then(([row]) => {
+    const fu = h("input", { type: "checkbox", id: "rem-fu", checked: !!row?.follow_ups });
+    const wk = h("input", { type: "checkbox", id: "rem-wk", checked: !!row?.weekly });
+    const sample = h("button", { class: "btn ghost small", type: "button", hidden: !(row?.follow_ups || row?.weekly) }, "Email me a sample now");
+    const save = async (e) => {
+      try {
+        await request(`${CFG.url}/rest/v1/reminder_prefs?on_conflict=user_id,site_id`, {
+          method: "POST", body: JSON.stringify({ site_id: s.id, follow_ups: fu.checked, weekly: wk.checked }),
+          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        });
+        sample.hidden = !(fu.checked || wk.checked);
+        toast(e.target.checked ? "Turned on. They'll come to your email." : "Turned off.");
+      } catch (x) { e.target.checked = !e.target.checked; toast(x.message, true); }
+    };
+    fu.addEventListener("change", save);
+    wk.addEventListener("change", save);
+    sample.onclick = async () => {
+      sample.disabled = true;
+      try { const r = await fn("mail", { action: "sample", site_id: s.id }); toast(`Sent to ${r.to}. Check your inbox.`); }
+      catch (x) { toast(x.message, true); }
+      finally { sample.disabled = false; }
+    };
+    fill(box,
+      h("p", { class: "muted", style: "margin-top:0" }, `Off unless you turn them on. They go to ${session.user.email} at 8 AM ${zone} time.`),
+      h("label", { class: "check", for: "rem-fu" }, fu, h("span", {}, "Follow-ups due", h("span", { class: "help-inline" }, "Each morning someone's due for a follow-up, a list of who.")) ),
+      h("label", { class: "check", for: "rem-wk" }, wk, h("span", {}, "Weekly summary", h("span", { class: "help-inline" }, "Monday mornings: new leads, follow-ups and website changes."))),
+      sample);
+  });
+  return box;
+}
+
+// ---------- delete on request ----------
+async function forgetPerson({ contact = null, lead = null, name, after }) {
+  const s = state.site;
+  let preview;
+  try { [preview] = await db.rpc("forget_person", { p_site: s.id, p_contact: contact, p_lead: lead, p_dry_run: true }); }
+  catch (x) { return toast(x.message, true); }
+  const parts = [preview.profile ? "their customer profile" : null, plural(preview.messages, "website message"), preview.notes ? plural(preview.notes, "note") : null].filter(Boolean);
+  const sure = h("input", { type: "checkbox", id: "forget-sure" });
+  const go = h("button", { class: "btn danger", type: "button", disabled: true }, "Delete permanently");
+  const d = dialog(
+    h("h2", {}, `Delete everything about ${name}?`),
+    h("p", {}, `For when someone asks you to forget them. This permanently deletes ${listWords(parts)}, including any from the same email address or phone number.`),
+    h("p", { class: "muted small" }, "Copies in your email inbox aren't touched; delete those in your email. A record that a deletion happened (not who) is kept for you."),
+    h("label", { class: "check", for: "forget-sure" }, sure, "I understand this can't be undone"),
+    h("div", { class: "row" }, go, h("button", { class: "btn ghost", type: "button", onclick: () => d.close() }, "Cancel")));
+  sure.addEventListener("change", () => (go.disabled = !sure.checked));
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = "Deleting…";
+    try {
+      await db.rpc("forget_person", { p_site: s.id, p_contact: contact, p_lead: lead, p_dry_run: false });
+      d.close();
+      toast(`Deleted. ${name}'s information is gone.`);
+      refreshLeadCount();
+      if (location.hash === after) route(); else location.hash = after;
+    } catch (x) { toast(x.message, true); go.disabled = false; go.textContent = "Delete permanently"; }
+  };
+}
+
+// ---------- export ----------
+async function fetchAll(path) {
+  const out = [];
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await db.get(`${path}&limit=1000&offset=${offset}`);
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+const fileSafe = (t) => String(t).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+function stamp(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+async function saveFile(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  // The Home Screen app on iPhone can't download; the share sheet saves to Files or sends it on.
+  if (isIOS() && isStandalone() && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = h("a", { href: url, download: name, hidden: true });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function exportDialog(what, run) {
+  const xl = h("button", { class: "btn", type: "button" }, "Excel (.xlsx)");
+  const csv = h("button", { class: "btn ghost", type: "button" }, "CSV");
+  const d = dialog(h("h2", {}, `Download your ${what}`),
+    h("p", {}, "Excel opens in Excel, Google Sheets and Numbers. CSV is for moving them into another system."),
+    h("div", { class: "row" }, xl, csv, h("button", { class: "btn ghost", type: "button", onclick: () => d.close() }, "Cancel")));
+  const go = async (fmt, btn) => {
+    xl.disabled = csv.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = "Preparing…";
+    try { const n = await run(fmt); d.close(); toast(`Downloaded ${plural(n, what === "leads" ? "lead" : "customer")}.`); }
+    catch (x) { toast(x.message, true); btn.textContent = label; xl.disabled = csv.disabled = false; }
+  };
+  xl.onclick = () => go("xlsx", xl);
+  csv.onclick = () => go("csv", csv);
+}
+async function exportCustomers(fmt) {
+  const s = state.site;
+  const [data, rows] = await Promise.all([import("./data.js"), fetchAll(`contacts?select=name,email,phone,status,tags,follow_up_on,created_at,contact_notes(body,created_at,author_email),leads(created_at,is_spam)&site_id=eq.${s.id}&order=created_at.asc`)]);
+  const header = ["Name", "Email", "Phone", "Status", "Tags", "Follow up on", "Customer since", "Website messages", "Last message", "Notes"];
+  const body = rows.map((c) => {
+    const msgs = (c.leads || []).filter((l) => !l.is_spam).map((l) => l.created_at).sort();
+    const notes = (c.contact_notes || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((n) => `${stamp(n.created_at).slice(0, 10)}${n.author_email ? ` (${n.author_email})` : ""}: ${n.body}`).join("\n\n");
+    return [c.name || "", c.email || "", c.phone || "", statusName(c.status), (c.tags || []).join(", "), c.follow_up_on || "",
+      stamp(c.created_at).slice(0, 10), msgs.length, msgs.length ? stamp(msgs.at(-1)).slice(0, 10) : "", notes];
+  });
+  const name = `${fileSafe(s.name)} customers ${todayISO()}.${fmt}`;
+  await saveFile(fmt === "xlsx" ? data.toXlsx({ sheet: "Customers", header, rows: body, widths: [24, 30, 17, 12, 24, 13, 15, 10, 13, 60] }) : data.toCsv(header, body), name);
+  db.rpc("note_export", { p_site: s.id, p_summary: `Downloaded ${plural(rows.length, "customer")} (${fmt === "xlsx" ? "Excel" : "CSV"})` }).catch(() => {});
+  return rows.length;
+}
+async function exportLeads(fmt) {
+  const s = state.site;
+  const [data, rows] = await Promise.all([import("./data.js"), fetchAll(`leads?select=created_at,name,email,phone,message,form,page,fields,handled&site_id=eq.${s.id}&is_spam=eq.false&order=created_at.desc`)]);
+  const keys = [...new Set(rows.flatMap((l) => Object.keys(l.fields || {})))].slice(0, 30);
+  const pretty = (k) => k.charAt(0).toUpperCase() + k.slice(1).replace(/[_-]/g, " ");
+  const header = ["Received", "Name", "Email", "Phone", "Message", "Status", "Form", "Page", ...keys.map(pretty)];
+  const body = rows.map((l) => [stamp(l.created_at), l.name || "", l.email || "", l.phone || "", l.message || "", l.handled ? "Handled" : "New",
+    l.form || "", l.page || "", ...keys.map((k) => String(l.fields?.[k] ?? ""))]);
+  const name = `${fileSafe(s.name)} leads ${todayISO()}.${fmt}`;
+  await saveFile(fmt === "xlsx" ? data.toXlsx({ sheet: "Leads", header, rows: body, widths: [17, 22, 28, 16, 60, 10, 10, 30] }) : data.toCsv(header, body), name);
+  db.rpc("note_export", { p_site: s.id, p_summary: `Downloaded ${plural(rows.length, "lead")} (${fmt === "xlsx" ? "Excel" : "CSV"})` }).catch(() => {});
+  return rows.length;
+}
+
+// ---------- team ----------
+async function team() {
+  if (!state.site) return noSite();
+  if (!isOwner()) { location.hash = "#/account"; return; }
+  const s = state.site;
+  page(back("#/account", "Account"), h("h1", {}, "Team"), h("p", { class: "loading" }, "Loading…"));
+  const [siteRow, members, pending, log] = await Promise.all([
+    db.get(`sites?select=team_on&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
+    db.rpc("team_members", { p_site: s.id }),
+    db.rpc("team_pending", { p_site: s.id }).catch(() => []),
+    db.get(`activity_log?select=summary,user_email,created_at&site_id=eq.${s.id}&order=created_at.desc&limit=25`).catch(() => []),
+  ]);
+  const manage = isStaff() || siteRow?.team_on !== false;
+  const roleSelect = (id, value, onchange) => h("select", { id, onchange }, ROLES.map(([v, t]) => h("option", { value: v, selected: v === value }, t)));
+  const email = h("input", { id: "t-email", type: "email", autocomplete: "off", required: true, placeholder: "name@example.com" });
+  const roleHelp = h("span", { class: "help", id: "t-role-help" });
+  const role = roleSelect("t-role", "leads", () => (roleHelp.textContent = ROLES.find(([k]) => k === role.value)[2]));
+  role.setAttribute("aria-describedby", "t-role-help");
+  roleHelp.textContent = ROLES.find(([k]) => k === "leads")[2];
+  const add = h("button", { class: "btn", type: "submit" }, "Send invite");
+  const lastSeen = (m) => (m.last_sign_in_at ? `Signed in ${fmtWhen(m.last_sign_in_at).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase())}` : "Hasn't signed in yet");
+  const memberRow = (m) => {
+    const sel = roleSelect(`t-role-${m.user_id}`, m.role, async () => {
+      if (m.is_me && m.role === "owner" && sel.value !== "owner"
+        && !(await confirmBox("Change your own access?", "You won't be able to manage the team anymore. Another owner can change it back.", "Change it", true))) { sel.value = m.role; return; }
+      try { await db.rpc("team_set_role", { p_site: s.id, p_user: m.user_id, p_role: sel.value }); toast(`${m.email} is now ${roleName(sel.value)}.`); if (m.is_me) { await loadSites(); } team(); }
+      catch (x) { toast(x.message, true); sel.value = m.role; }
+    });
+    sel.setAttribute("aria-label", `What ${m.email} can do`);
+    return h("li", {}, h("div", { class: "item member" },
+      h("span", { class: "grow" }, h("span", { class: "title" }, m.email, m.is_me ? h("span", { class: "muted" }, " (you)") : null), h("span", { class: "sub" }, lastSeen(m))),
+      manage ? h("span", { class: "member-tools" }, sel,
+        h("button", { class: "linkbtn small danger-link", type: "button", onclick: async () => {
+          if (!(await confirmBox(`Remove ${m.email}?`, `They won't be able to sign in to ${s.name} anymore. Notes they wrote stay.`, "Remove", true))) return;
+          try { await db.rpc("team_remove", { p_site: s.id, p_user: m.user_id }); toast("Removed."); if (m.is_me) { await loadSites(); location.hash = "#/"; } else team(); }
+          catch (x) { toast(x.message, true); }
+        } }, "Remove")) : h("span", { class: "pill" }, roleName(m.role))));
+  };
+  page(back("#/account", "Account"), h("h1", {}, "Team"),
+    h("p", { class: "lede" }, `Everyone who can sign in to ${s.name}'s portal. Each person gets their own login and their own lead alerts.`),
+    manage ? h("form", {
+      class: "card", novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const v = email.value.trim().toLowerCase();
+        if (!EMAIL_RE.test(v)) return toast("Check the email address.", true);
+        add.disabled = true;
+        try {
+          const r = await db.rpc("team_invite", { p_site: s.id, p_email: v, p_role: role.value });
+          if (r === "already") toast(`${v} is already on the team. Change what they can do below.`);
+          else { await sendCode(v); toast(`Invite sent to ${v}. They'll get an email with a sign-in code.`); }
+          team();
+        } catch (x) { toast(x.message, true); add.disabled = false; }
+      },
+    },
+    h("h3", {}, "Add someone"),
+    fieldBox("t-email", "Their email", email),
+    h("div", { class: "field" }, h("label", { class: "label", for: "t-role" }, "What they can do"), roleHelp, role),
+    add) : banner(`Ask Better Tym to add or remove people for ${s.name}.`),
+    h("h2", {}, `People (${members.length})`),
+    h("ul", { class: "list card" }, members.map(memberRow)),
+    pending.length ? [h("h2", {}, "Invites waiting"), h("ul", { class: "list card" }, pending.map((i) => h("li", {}, h("div", { class: "item" },
+      h("span", { class: "grow" }, h("span", { class: "title" }, i.email), h("span", { class: "sub" }, `${roleName(i.role)} · invited ${fmtWhen(i.created_at)}`)),
+      manage ? h("span", { class: "row" },
+        h("button", { class: "btn ghost small", type: "button", onclick: async () => { try { await sendCode(i.email); toast("Sent again."); team(); } catch (x) { toast(x.message, true); } } }, "Resend"),
+        h("button", { class: "linkbtn small danger-link", type: "button", onclick: async () => { try { await db.rpc("team_cancel", { p_site: s.id, p_invite: i.id }); toast("Invite cancelled."); team(); } catch (x) { toast(x.message, true); } } }, "Cancel")) : null))))] : null,
+    h("details", { class: "card" }, h("summary", {}, "What each kind of access can do"),
+      h("dl", { class: "kv", style: "margin-top:12px" }, ROLES.map(([, t, d]) => [h("dt", {}, t), h("dd", {}, d)]))),
+    log.length ? [h("h2", {}, "Recent changes"), h("ul", { class: "list card" }, log.map((a) => h("li", {}, h("div", { class: "item" },
+      h("span", { class: "grow" }, h("span", { class: "sub" }, a.summary), h("span", { class: "when" }, `${a.user_email || "Better Tym"} · ${fmtWhen(a.created_at)}`))))))] : null);
+}
+
+// ---------- import ----------
+async function importPage() {
+  if (!state.site) return noSite();
+  if (!isOwner()) { location.hash = "#/customers"; return; }
+  const s = state.site;
+  page(back("#/customers", "Customers"), h("h1", {}, "Import customers"), h("p", { class: "loading" }, "Loading…"));
+  const [data, past] = await Promise.all([
+    import("./data.js"),
+    db.get(`imports?select=id,file_name,added,updated,skipped,created_at,undone_at,user_email&site_id=eq.${s.id}&order=created_at.desc&limit=10`).catch(() => []),
+  ]);
+  const fileInput = h("input", { type: "file", id: "imp-file", class: "sr-only", accept: ".csv,.tsv,.txt,.xlsx,.vcf,.vcard,text/csv,text/plain,text/vcard,text/x-vcard,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const drop = h("label", { class: "drop", for: "imp-file" }, h("b", {}, "Choose a file"), h("span", { class: "muted small" }, "or drag it here. Excel, CSV or contact cards (.vcf)."));
+  const paste = h("textarea", { id: "imp-paste", rows: 3, placeholder: "Or copy the rows in a spreadsheet (column names too) and paste them here" });
+  const pasteBtn = h("button", { class: "btn ghost small", type: "button" }, "Use pasted rows");
+  const err = h("div");
+  const open = async (read) => {
+    err.replaceChildren();
+    try {
+      const f = await read();
+      if (!f.sheets.length || !f.sheets.some((x) => x.rows.some((r) => r.some((c) => String(c).trim())))) throw new data.FileProblem("There's nothing in that file to import.");
+      matchStep(data, f);
+    } catch (x) {
+      err.replaceChildren(banner(x instanceof data.FileProblem ? x.message : "We couldn't read that file. Save it as .xlsx or .csv and try again.", "bad"));
+      fileInput.value = "";
+    }
+  };
+  fileInput.addEventListener("change", () => fileInput.files[0] && open(() => data.readFile(fileInput.files[0])));
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer?.files?.[0]; if (f) open(() => data.readFile(f)); });
+  pasteBtn.onclick = () => (paste.value.trim() ? open(async () => data.readText(paste.value)) : toast("Paste some rows first.", true));
+  const pastRow = (i) => h("li", {}, h("div", { class: "item" },
+    h("span", { class: "grow" }, h("span", { class: "title" }, i.file_name || "A list"),
+      h("span", { class: "sub" }, `${plural(i.added, "added", "added")}, ${plural(i.updated, "updated", "updated")}${i.skipped ? `, ${i.skipped} skipped` : ""} · ${fmtWhen(i.created_at)}${i.user_email ? ` · ${i.user_email}` : ""}`)),
+    i.undone_at ? h("span", { class: "pill" }, "Undone") : h("button", { class: "btn ghost small", type: "button", onclick: () => undoImport(i.id, importPage) }, "Undo")));
+  page(back("#/customers", "Customers"), h("h1", {}, "Import customers"),
+    h("p", { class: "lede" }, "Bring in a list from a spreadsheet, another system or your phone. You'll see how it matches up before anything is saved, and you can undo it afterwards."),
+    err,
+    h("div", { class: "card" }, fileInput, drop,
+      h("div", { class: "field", style: "margin:14px 0 0" }, h("label", { class: "sr-only", for: "imp-paste" }, "Paste rows"), paste),
+      h("p", { class: "row", style: "margin:8px 0 0" }, pasteBtn)),
+    h("details", { class: "card" }, h("summary", {}, "Where do I get the file?"), h("ul", { class: "small tips" },
+      h("li", {}, h("b", {}, "Excel or Numbers: "), "use the file as it is, or save it as CSV. Any column names work."),
+      h("li", {}, h("b", {}, "Google Sheets: "), "File → Download → Microsoft Excel."),
+      h("li", {}, h("b", {}, "Google Contacts: "), "Export → Google CSV."),
+      h("li", {}, h("b", {}, "iPhone contacts: "), "on iCloud.com, open Contacts, select people, then Export vCard."),
+      h("li", {}, h("b", {}, "Another system (HubSpot, Square, Mailchimp, Wix…): "), "use its export to CSV or Excel.")),
+    ),
+    past.length ? [h("h2", {}, "Earlier imports"), h("ul", { class: "list card" }, past.map(pastRow))] : null);
+}
+
+function matchStep(data, f) {
+  const s = state.site;
+  let sheet = f.sheets[0];
+  let analysis = data.analyze(sheet.rows);
+  let mapping = {};
+  let mode = "fill";
+  let existing = null;
+  let built = null;
+  const cards = h("div");
+  const summary = h("div", { class: "card", role: "status" });
+  const previewBox = h("div");
+  const problemsBox = h("div");
+  const go = h("button", { class: "btn", type: "button" }, "Import");
+  const headerBox = h("input", { type: "checkbox", id: "imp-header", checked: analysis.hasHeader });
+  headerBox.addEventListener("change", () => { analysis = data.analyze(sheet.rows, headerBox.checked); mapping = {}; drawCards(); update(); });
+  const sheetPick = f.sheets.length > 1 ? h("select", { id: "imp-sheet", onchange: () => {
+    sheet = f.sheets[+sheetPick.value]; analysis = data.analyze(sheet.rows); headerBox.checked = analysis.hasHeader; mapping = {}; drawCards(); update();
+  } }, f.sheets.map((x, i) => h("option", { value: i }, `${x.name} (${plural(x.rows.length, "row")})`))) : null;
+  const modeSel = h("select", { id: "imp-mode", onchange: () => { mode = modeSel.value; update(); } },
+    h("option", { value: "fill" }, "Fill in what's missing (recommended)"), h("option", { value: "skip" }, "Leave them as they are"));
+
+  function drawCards() {
+    const card = (col) => {
+      const field = mapping[col.index] ?? col.field;
+      const sel = h("select", { id: `map-${col.index}`, onchange: () => { mapping[col.index] = sel.value; box.classList.remove("unsure"); flag.hidden = true; update(); } },
+        data.FIELDS.map(([k, label]) => h("option", { value: k, selected: k === field }, label)));
+      // Only a column given a real field on a weaker match asks to be checked; ones kept in notes are fine as they are.
+      const unsure = !col.sure && !["skip", "extra"].includes(field) && mapping[col.index] == null;
+      const flag = h("span", { class: "pill warn", hidden: !unsure }, "Check this");
+      const box = h("div", { class: `map-card${unsure ? " unsure" : ""}` },
+        h("div", { class: "spread" }, h("label", { class: "map-title", for: `map-${col.index}` }, col.title), flag),
+        h("div", { class: "map-samples" }, col.samples.length ? col.samples.map((v) => h("span", {}, v.length > 40 ? `${v.slice(0, 39)}…` : v)) : h("span", { class: "muted" }, "(empty)")),
+        sel);
+      return box;
+    };
+    const used = analysis.columns.filter((c) => (mapping[c.index] ?? c.field) !== "skip");
+    const left = analysis.columns.filter((c) => (mapping[c.index] ?? c.field) === "skip" && !c.empty);
+    const empty = analysis.columns.filter((c) => (mapping[c.index] ?? c.field) === "skip" && c.empty).length;
+    fill(cards, h("div", { class: "map-list" }, used.map(card)),
+      left.length || empty ? h("details", { class: "card" },
+        h("summary", {}, `Not imported (${left.length + empty})`),
+        h("p", { class: "muted small" }, left.length ? "Bookkeeping columns from the other system. Change any you want to keep." : "", empty ? ` ${plural(empty, "empty column")} too.` : ""),
+        left.length ? h("div", { class: "map-list" }, left.map(card)) : null) : null);
+  }
+  function personCard(p) {
+    return h("li", {}, h("div", { class: "item" }, h("span", { class: "grow" },
+      h("span", { class: "title" }, p.name || p.email || p.phone),
+      h("span", { class: "sub" }, [p.email, p.phone].filter((x) => x && x !== (p.name || p.email || p.phone)).join(" · ") || "No email or phone"),
+      h("span", { class: "tags" }, p.status ? statusPill(p.status) : null, followPill(p.follow_up_on || null), p.tags.slice(0, 4).map((t) => h("span", { class: "tag" }, t)),
+        p.notes.length ? h("span", { class: "muted small" }, plural(p.notes.length, "note")) : null))));
+  }
+  function update() {
+    built = data.buildPeople(analysis, mapping, todayISO());
+    const cols = analysis.columns.map((c) => mapping[c.index] ?? c.field);
+    const hasKey = cols.some((f) => ["name", "first", "last", "email", "phone"].includes(f));
+    let already = 0;
+    if (existing) for (const p of built.people) if ((p.email && existing.has(`e:${p.email}`)) || (data.phoneKey(p.phone) && existing.has(`p:${data.phoneKey(p.phone)}`))) already++;
+    const n = built.people.length;
+    fill(summary,
+      h("p", { style: "margin:0 0 6px" }, h("b", {}, plural(n, "person", "people")), ` from ${plural(built.rows, "row")}`,
+        built.combined ? ` (${plural(built.combined, "repeated row")} combined)` : "", "."),
+      existing ? h("p", { class: "muted", style: "margin:0" }, n ? `${plural(n - already, "new person", "new people")}, ${plural(already, "already here", "already here")}.` : "") : h("p", { class: "muted", style: "margin:0" }, "Checking who's already here…"),
+      !hasKey ? banner("Choose which column has their name, email or phone.", "bad") : null);
+    modeBox.hidden = !existing || !already;
+    go.disabled = !n || !hasKey;
+    go.textContent = n ? `Import ${plural(n, "person", "people")}` : "Import";
+    fill(previewBox, n ? [h("h2", {}, "How they'll look"), h("ul", { class: "list card" }, built.people.slice(0, 5).map(personCard)),
+      n > 5 ? h("p", { class: "muted small" }, `And ${plural(n - 5, "more")}.`) : null] : null);
+    const probs = built.problems;
+    fill(problemsBox, probs.length ? h("details", { class: "card" }, h("summary", {}, `${plural(probs.length, "thing")} to know about`),
+      h("ul", { class: "small tips" }, probs.slice(0, 50).map((x) => h("li", {}, h("b", {}, `Row ${x.row}: `), x.text)),
+        probs.length > 50 ? h("li", {}, `And ${probs.length - 50} more like these.`) : null)) : null);
+  }
+  const modeBox = h("div", { class: "field", hidden: true }, h("label", { class: "label", for: "imp-mode" }, "People who are already here"),
+    h("span", { class: "help" }, "Matched by email or phone. Filling in adds blank details, tags and notes, and never overwrites what's there."), modeSel);
+  go.onclick = () => runImport(f.name, built.people.map(data.toRow), mode);
+  page(h("button", { class: "back linkbtn", type: "button", onclick: () => importPage() }, "← Choose a different file"),
+    h("h1", {}, "Check the columns"),
+    h("p", { class: "lede" }, `From ${f.name}. Each column goes where it says. Change any that are wrong; anything not matched is kept in their notes.`),
+    sheetPick ? h("div", { class: "field" }, h("label", { class: "label", for: "imp-sheet" }, "Sheet"), sheetPick) : null,
+    h("label", { class: "check", for: "imp-header" }, headerBox, "The first row has column names"),
+    cards, summary, modeBox, previewBox, problemsBox,
+    h("div", { class: "actionbar" }, go));
+  drawCards();
+  update();
+  fetchAll(`contacts?select=email,phone&site_id=eq.${s.id}&order=id`).then((rows) => {
+    existing = new Set();
+    for (const r of rows) { if (r.email) existing.add(`e:${r.email.toLowerCase()}`); const k = data.phoneKey(r.phone); if (k) existing.add(`p:${k}`); }
+    update();
+  }).catch(() => { existing = new Set(); update(); });
+}
+
+async function runImport(fileName, rows, mode) {
+  const s = state.site;
+  const bar = h("progress", { max: rows.length, value: 0, class: "progress" });
+  const status = h("p", { role: "status" }, `Saving 0 of ${rows.length.toLocaleString()}…`);
+  page(h("h1", {}, "Importing"), h("div", { class: "card" }, status, bar), h("p", { class: "muted small" }, "Keep this page open until it's done."));
+  const stay = (e) => { e.preventDefault(); e.returnValue = ""; };
+  addEventListener("beforeunload", stay);
+  let id = null;
+  const t = { added: 0, updated: 0, skipped: 0 };
+  try {
+    for (let i = 0; i < rows.length; i += 500) {
+      const [r] = await db.rpc("crm_import", { p_site: s.id, p_import: id, p_rows: rows.slice(i, i + 500), p_mode: mode, p_file: fileName.slice(0, 200) });
+      id = r.import_id;
+      t.added += r.added; t.updated += r.updated; t.skipped += r.skipped;
+      bar.value = Math.min(i + 500, rows.length);
+      status.textContent = `Saving ${Math.min(i + 500, rows.length).toLocaleString()} of ${rows.length.toLocaleString()}…`;
+    }
+    await db.rpc("crm_import_done", { p_import: id }).catch(() => {});
+    page(h("h1", {}, "Done"),
+      banner(`${plural(t.added, "new person", "new people")} added${t.updated ? `, ${plural(t.updated, "person", "people")} already here ${mode === "fill" ? "updated" : "matched"}` : ""}${t.skipped ? `, ${t.skipped} left as they were` : ""}.`, "good"),
+      h("div", { class: "row" },
+        h("a", { class: "btn", href: "#/customers" }, "See customers"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => undoImport(id, () => { location.hash = "#/customers"; }) }, "Undo this import")),
+      h("p", { class: "muted small" }, "You can also undo it later from Customers → Import."));
+  } catch (x) {
+    page(h("h1", {}, "The import stopped"),
+      banner(`${x.message} ${id ? `${plural(t.added + t.updated, "person was", "people were")} saved before it stopped. You can undo them from Customers → Import.` : "Nothing was saved."}`, "bad"),
+      h("button", { class: "btn", type: "button", onclick: () => importPage() }, "Back to import"));
+  } finally {
+    removeEventListener("beforeunload", stay);
+    refreshLeadCount();
+  }
+}
+
+async function undoImport(id, after) {
+  if (!(await confirmBox("Undo this import?", "This removes the people it added (unless they've sent a website message or you've added notes since), puts people who were already here back how they were, and removes the notes it added. Changes you made to those people since the import are undone too.", "Undo import", true))) return;
+  try {
+    const [r] = await db.rpc("crm_import_undo", { p_import: id });
+    toast(`Undone: ${r.removed} removed, ${r.restored} put back${r.kept ? `, ${r.kept} kept because they've been used since` : ""}.`);
+    after();
+  } catch (x) { toast(x.message, true); }
+}
+
+// ---------- the "turn these off" link in a reminder email ----------
+function stopPage() {
+  const token = new URLSearchParams(location.hash.split("?")[1] || "").get("t") || "";
+  if (!session) chrome(false);
+  const btn = h("button", { class: "btn big", type: "button" }, "Turn off these emails");
+  const out = h("div", { role: "status" });
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = "Turning off…";
+    try {
+      const r = await fetch(`${CFG.url}/functions/v1/mail`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.key }, body: JSON.stringify({ action: "off", token }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "That didn't work. Try again in a minute.");
+      const what = j.kind === "weekly" ? "the weekly summary" : j.kind === "all" ? "reminder emails" : "follow-up reminders";
+      fill(out, banner(`Done. You won't get ${what}${j.site ? ` for ${j.site}` : ""} anymore. You can turn them back on in the portal under Account.`, "good"));
+      btn.hidden = true;
+    } catch (x) {
+      fill(out, banner(x.message, "bad"));
+      btn.disabled = false; btn.textContent = "Turn off these emails";
+    }
+  };
+  page(h("div", { class: "signin" },
+    h("span", { class: "logo", "aria-hidden": "true" }, "BT"),
+    h("h1", {}, "Turn off reminders?"),
+    h("p", { class: "lede" }, "Stops this kind of reminder email. Nothing else changes."),
+    token ? [out, btn] : banner("That link is missing a part. You can turn reminders off in the portal under Account.", "bad"),
+    h("p", { style: "margin-top:18px" }, h("a", { href: "#/" }, session ? "Back to the portal" : "Open the portal"))));
 }
 
 // ---------- routing ----------
@@ -1392,10 +1892,14 @@ const routes = [
   [/^#\/admin\/activity$/, adminActivity],
   [/^#\/admin\/invite$/, adminInvite],
   [/^#\/admin\/site\/([\w-]+)$/, adminSite],
+  [/^#\/team$/, team],
+  [/^#\/import$/, importPage],
+  [/^#\/stop(?:\?.*)?$/, stopPage],
 ];
 function setTab(hash) {
   const tab = hash.startsWith("#/edit") || hash.startsWith("#/preview") || hash.startsWith("#/history") ? "edit"
-    : hash.startsWith("#/lead") ? "leads" : hash.startsWith("#/customer") ? "customers" : hash.startsWith("#/account") ? "account" : hash.startsWith("#/admin") ? "admin" : "home";
+    : hash.startsWith("#/lead") ? "leads" : hash.startsWith("#/customer") || hash.startsWith("#/import") ? "customers"
+    : hash.startsWith("#/account") || hash.startsWith("#/team") ? "account" : hash.startsWith("#/admin") ? "admin" : hash.startsWith("#/stop") ? "" : "home";
   document.querySelectorAll(".tabs a").forEach((a) => (a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
 }
 async function route() {
@@ -1461,13 +1965,18 @@ navigator.serviceWorker?.addEventListener("message", (e) => {
 });
 
 async function boot() {
-  window.addEventListener("hashchange", () => session && route());
+  window.addEventListener("hashchange", () => {
+    if (session) route();
+    else if (location.hash.startsWith("#/stop")) stopPage();
+    else if (!document.querySelector(".signin form, #code")) showSignIn(); // left the turn-off page while signed out
+  });
   const hp = new URLSearchParams(location.hash.slice(1));
   if (hp.get("token_hash")) {
     history.replaceState(null, "", location.pathname + "#/");
     // Already signed in here: leave the code unused, so it still works in the phone app.
     if (!session) return confirmLink(hp.get("token_hash"), hp.get("type") || "magiclink");
   }
+  if (location.hash.startsWith("#/stop")) return stopPage(); // a reminder's "turn these off" link works signed out
   if (!session) return showSignIn();
   try { await start(); }
   catch (e) {
