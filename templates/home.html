@@ -32,7 +32,8 @@
       "alternateName": ["BTYM", "Better Tym Web Design"],
       "description": "Website design, development and management, including domain, hosting and email management, for businesses and nonprofits of any size in Northeast Ohio.",
       "url": "https://bettertym.com/",
-      "sameAs": ["{{ site.facebook | j }}"],
+      "sameAs": ["{{ site.facebook | j }}", "{{ site.x | j }}", "{{ site.google | j }}"],
+      "hasMap": "{{ site.google | j }}",
       "email": "{{ site.email | j }}",
       "image": "https://bettertym.com/og.png",
       "logo": "https://bettertym.com/apple-touch-icon.png",
@@ -357,6 +358,7 @@ textarea{min-height:140px;resize:vertical}
 /* Footer */
 .site-footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-size:.95rem}
 .site-footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.site-footer a{white-space:nowrap}
 
 /* Scroll reveals: only where the browser drives them natively; content stays visible everywhere else */
 @supports (animation-timeline: view()){
@@ -700,7 +702,7 @@ textarea{min-height:140px;resize:vertical}
 <footer class="site-footer">
   <div class="wrap">
     <p>© {{ year }} {{ footer.line | t }}</p>
-    <p><a href="mailto:{{ site.email | a }}">{{ site.email | t }}</a> · <a href="{{ site.facebook | a }}" target="_blank" rel="me noopener">Facebook</a> · <a href="/portal/">Client login</a></p>
+    <p><a href="mailto:{{ site.email | a }}">{{ site.email | t }}</a> · <a href="{{ site.facebook | a }}" target="_blank" rel="me noopener">Facebook</a> · <a href="{{ site.x | a }}" target="_blank" rel="me noopener">X</a> · <a href="/portal/">Client login</a></p>
   </div>
 </footer>
 
