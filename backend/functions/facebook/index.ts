@@ -1,24 +1,26 @@
 // Better Tym Facebook feed (test). Reads the newest posts from the Better Tym Facebook Page
 // and returns them as plain JSON for the unlisted test page at bettertym.com/facebooktest/.
 // Public and read-only: the posts are public anyway. The Page access token stays here on the
-// server and never reaches the browser. Answers are cached for 5 minutes to go easy on Meta.
+// server and never reaches the browser. Posts are cached for 2 minutes and the Page's name and
+// picture for 30, which keeps a small Page well inside Facebook's daily limit on reads.
 //
 // Each post comes with its like (reaction), comment and share counts. Only counts: never who
 // commented or what they wrote, so nobody's name ends up on a website without asking them.
 //
 // Secret: FB_PAGE_TOKEN, a long-lived Page access token (pages_show_list + pages_read_engagement;
-// add pages_read_user_content for comment counts).
+// add pages_read_user_content for like, comment and share counts).
 
 const GRAPH = "https://graph.facebook.com/v25.0";
 const TOKEN = Deno.env.get("FB_PAGE_TOKEN") ?? "";
-const CACHE_MS = 5 * 60 * 1000;
+const CACHE_MS = 2 * 60 * 1000;
+const PAGE_CACHE_MS = 30 * 60 * 1000;
 const MAX_POSTS = 12;
 
 const BASE_FIELDS =
   "id,message,story,created_time,permalink_url,full_picture," +
   "attachments{media_type,type,title,description,media,subattachments.limit(20){media_type}}";
-// Counts, from most to least: comment counts need pages_read_user_content, likes (reactions) and
-// shares only pages_read_engagement. The feed uses the first set the token is allowed to read.
+// Counts, from most to least. Facebook asks for pages_read_user_content before it gives any of them;
+// the feed uses the first set the token is allowed to read, and shows posts without counts otherwise.
 const REACTIONS = "reactions.summary(total_count).limit(0)";
 const COMMENTS = "comments.summary(total_count).limit(0)";
 type Have = { likes: boolean; comments: boolean; shares: boolean };
@@ -44,6 +46,7 @@ type Post = {
 type Feed = { page: { name: string; link: string; picture: string | null }; posts: Post[]; counts: Have; fetched_at: string };
 
 let cache: { at: number; limit: number; body: Feed } | null = null;
+let pageCache: { at: number; page: Record<string, any> } | null = null;
 
 const HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -120,10 +123,12 @@ async function loadPosts(limit: number) {
 }
 
 async function load(limit: number): Promise<Feed> {
+  const fresh = pageCache && Date.now() - pageCache.at < PAGE_CACHE_MS;
   const [page, posts] = await Promise.all([
-    graph("me", { fields: "id,name,link,picture.type(large){url}" }),
+    fresh ? pageCache!.page : graph("me", { fields: "id,name,link,picture.type(large){url}" }),
     loadPosts(limit),
   ]);
+  if (!fresh) pageCache = { at: Date.now(), page };
   return {
     page: {
       name: String(page.name ?? "Better Tym"),
@@ -146,12 +151,12 @@ Deno.serve(async (req) => {
   const limit = Math.min(MAX_POSTS, Math.max(1, Number.isFinite(asked) ? Math.round(asked) : 6));
 
   if (cache && cache.limit >= limit && Date.now() - cache.at < CACHE_MS) {
-    return reply({ ...cache.body, posts: cache.body.posts.slice(0, limit) }, 200, { "Cache-Control": "public, max-age=300" });
+    return reply({ ...cache.body, posts: cache.body.posts.slice(0, limit) }, 200, { "Cache-Control": "public, max-age=120" });
   }
   try {
     const body = await load(limit);
     cache = { at: Date.now(), limit, body };
-    return reply(body, 200, { "Cache-Control": "public, max-age=300" });
+    return reply(body, 200, { "Cache-Control": "public, max-age=120" });
   } catch (e) {
     const err = e as { message?: string; code?: number };
     // 190 = the token expired or was revoked; 10/200 = a missing permission.
