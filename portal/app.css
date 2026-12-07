@@ -200,3 +200,26 @@ button.back{border:0;background:none;padding:0;cursor:pointer;color:var(--cobalt
 .team-card .team-count b{font:400 28px/1 var(--display);margin-right:4px}
 .team-card .muted{margin-top:4px}
 .team-card .btn{flex:none}
+
+/* Facebook Page connection */
+.fb-card .fb-title{margin:0;font-weight:600}
+.fb-card .muted{margin:4px 0 0}
+.fb-card .spread{flex-wrap:wrap}
+.fb-card .spread>div{flex:1 1 300px}
+.fb-card .spread .btn{flex:none}
+.fb-icon{width:18px;height:18px;fill:currentColor;flex:none}
+.fb-connected{display:flex;align-items:center;gap:12px}
+.fb-avatar{position:relative;width:44px;height:44px;border-radius:50%;background:var(--marker);color:#11151F;display:grid;place-items:center;font-weight:700;flex:none;overflow:hidden}
+.fb-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fb-next{margin-top:14px;padding:12px 14px;border-radius:var(--radius);background:color-mix(in srgb,var(--cobalt) 8%,var(--bg))}
+.fb-next p{margin:0 0 10px}
+.fb-next p:last-child,.fb-next .btn:last-child{margin-bottom:0}
+.fb-actions{margin:8px 0 0;gap:20px}
+.linkbtn.danger-link{color:var(--alert)}
+.fb-pick{display:grid;gap:8px;margin:14px 0}
+.fb-option{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);cursor:pointer}
+.fb-option:has(input:checked){border-color:var(--cobalt);box-shadow:0 0 0 2px color-mix(in srgb,var(--cobalt) 25%,transparent)}
+.fb-option input{margin:0;width:auto;min-height:0;flex:none}
+.fb-name{font-weight:600}
+.feed-url{display:flex;gap:8px;align-items:center;margin-top:8px}
+.feed-url code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
