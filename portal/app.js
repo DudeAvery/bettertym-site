@@ -1222,14 +1222,22 @@ function alertsPrompt() {
 }
 
 // ---------- account and Ask Better Tym ----------
-async function account() {
+async function account(fbResult) {
   if (!state.site) return noSite();
   const s = state.site;
+  // Back from Facebook's sign-in: tidy the address, then say how it went (or offer the Pages).
+  let fbPending = null;
+  if (fbResult) {
+    history.replaceState(null, "", location.pathname + location.search + "#/account");
+    if (FB_RESULTS[fbResult]) toast(FB_RESULTS[fbResult][0], FB_RESULTS[fbResult][1]);
+    else if (/^[0-9a-f-]{36}$/i.test(fbResult)) fbPending = fbResult;
+  }
   page(h("h1", {}, "Account"), h("p", { class: "loading" }, "Loading…"));
-  const [siteRow, members, reqs] = await Promise.all([
+  const [siteRow, members, reqs, fbRow] = await Promise.all([
     db.get(`sites?select=notify_email,alert_push,reminders_on,timezone&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
     isOwner() ? db.get(`site_members?select=role&site_id=eq.${s.id}`).catch(() => []) : Promise.resolve(null),
     db.get(`requests?select=id,body,status,created_at&site_id=eq.${s.id}&order=created_at.desc&limit=20`).catch(() => []),
+    isOwner() ? db.get(`site_facebook?select=page_name,page_picture,connected_at,connected_by_email&site_id=eq.${s.id}`).then((r) => r[0] || null).catch(() => undefined) : Promise.resolve(undefined),
   ]);
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   const thisMonth = reqs.filter((r) => new Date(r.created_at) >= monthStart).length;
@@ -1263,12 +1271,14 @@ async function account() {
         h("div", {}, h("p", { class: "team-count" }, h("b", {}, members.length), members.length === 1 ? " person can sign in" : " people can sign in"),
           h("p", { class: "muted small" }, "Add your staff, choose what each person can do, see recent changes.")),
         h("a", { class: "btn small", href: "#/team" }, "Manage team")))] : null,
+    fbRow !== undefined ? [h("h2", {}, "Facebook"), facebookCard(fbRow, reqs)] : null,
     h("h2", {}, "Emails"),
     remindersCard(siteRow),
     h("h2", {}, "This device"),
     alertsCard(siteRow?.alert_push),
     installCard(),
     h("button", { class: "btn ghost", onclick: signOut }, "Sign out"));
+  if (fbPending) pickFacebookPage(fbPending);
 }
 
 // ---------- Better Tym admin ----------
@@ -1361,9 +1371,10 @@ async function adminInvite() {
 }
 async function adminSite(id) {
   if (staffOnly()) return;
-  const [[s], members] = await Promise.all([
+  const [[s], members, [fbRow]] = await Promise.all([
     db.get(`sites?select=*&id=eq.${encodeURIComponent(id)}`),
     db.get(`site_members?select=user_id,email,role&site_id=eq.${encodeURIComponent(id)}&order=email`),
+    db.get(`site_facebook?select=page_name,connected_at,connected_by_email&site_id=eq.${encodeURIComponent(id)}`).catch(() => [null]),
   ]);
   if (!s) return page(back("#/admin", "Admin"), banner("That site isn't here.", "bad"));
   const notify = h("input", { id: "s-notify", type: "email", value: s.notify_email || "" });
@@ -1449,7 +1460,120 @@ async function adminSite(id) {
         if (!(await confirmBox("Remove access?", `${m.email} will no longer be able to sign in to ${s.name}.`, "Remove", true))) return;
         try { await db.del(`site_members?site_id=eq.${s.id}&user_id=eq.${m.user_id}`); toast("Removed."); adminSite(id); } catch (x) { toast(x.message, true); }
       } }, "Remove"))))),
-    h("p", {}, h("a", { href: "#/admin/invite" }, "Invite someone")));
+    h("p", {}, h("a", { href: "#/admin/invite" }, "Invite someone")),
+    h("h2", {}, "Facebook"),
+    fbRow ? h("div", { class: "card" },
+      h("p", { style: "margin:0" }, "Connected to ", h("b", {}, fbRow.page_name), ` since ${fbDate(fbRow.connected_at)}${fbRow.connected_by_email ? ` by ${fbRow.connected_by_email}` : ""}.`),
+      h("p", { class: "muted small", style: "margin:10px 0 0" }, "Feed address for their website (newest 3 posts, refreshed every 5 minutes):"),
+      feedAddress(`${CFG.url}/functions/v1/facebook?site=${encodeURIComponent(s.slug)}&limit=3`))
+      : h("p", { class: "card muted" }, "Not connected. The owner connects it under Account → Facebook."));
+}
+function feedAddress(url) {
+  const copy = h("button", { class: "btn ghost small", type: "button" }, "Copy");
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(url); toast("Copied."); } catch { toast("Couldn't copy. Select the address instead.", true); }
+  };
+  return h("div", { class: "feed-url" }, h("code", {}, url), copy);
+}
+
+// ---------- Facebook Page (owners connect it; Better Tym adds the feed to their site) ----------
+const FB_PATH = "M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a9 9 0 0 1 1.141.195v3.325a9 9 0 0 0-.653-.036 27 27 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.7 1.7 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647"; // Simple Icons, CC0
+const FB_RESULTS = {
+  cancelled: ["Facebook connection cancelled.", false],
+  expired: ["That Facebook sign-in took too long. Click Connect Facebook to try again.", true],
+  no_pages: ["That Facebook account doesn't run any Pages. Sign in with the account that manages your business Page.", true],
+  error: ["Facebook didn't finish connecting. Try again in a minute.", true],
+};
+const fbDate = (iso) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+function fbIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "fb-icon");
+  path.setAttribute("d", FB_PATH); svg.append(path);
+  return svg;
+}
+function fbAvatar(src, name) {
+  const box = h("span", { class: "fb-avatar", "aria-hidden": "true" }, (name || "?").trim().charAt(0).toUpperCase());
+  if (src) {
+    const img = h("img", { src, alt: "", referrerpolicy: "no-referrer" });
+    img.onerror = () => img.remove();
+    box.append(img);
+  }
+  return box;
+}
+async function connectFacebook(btn) {
+  btn.disabled = true;
+  try {
+    const r = await fn("facebook-connect", { action: "start", site: state.site.id });
+    location.href = r.url; // Facebook's sign-in; it sends them back to #/account
+  } catch (x) {
+    btn.disabled = false;
+    toast(x.message === "not_configured" ? "Connecting Facebook isn't switched on yet. Better Tym is finishing the setup." : x.message, true);
+  }
+}
+// After Facebook's sign-in: the person picks (or confirms) the Page while signed in here.
+async function pickFacebookPage(pending) {
+  let pages;
+  try { pages = await db.rpc("facebook_pending_pages", { p_pending: pending }); } catch (x) { return toast(x.message, true); }
+  if (!pages || !pages.length) return toast(FB_RESULTS.expired[0], true);
+  const siteName = state.sites.find((x) => x.id === pages[0].site_id)?.name || "your website";
+  const one = pages.length === 1;
+  let chosen = pages[0].page_id;
+  const go = h("button", { class: "btn blue", type: "button" }, "Connect");
+  const d = dialog(
+    h("h2", {}, one ? "Connect this Facebook Page?" : "Which Facebook Page?"),
+    h("p", { class: "muted" }, one ? `Its posts can then show on ${siteName}.` : `Pick the Page whose posts should show on ${siteName}.`),
+    h("div", { class: "fb-pick", role: one ? null : "radiogroup", "aria-label": "Facebook Pages" }, pages.map((p, i) =>
+      h("label", { class: "fb-option" },
+        one ? null : h("input", { type: "radio", name: "fb-page", value: p.page_id, checked: i === 0, onchange: () => (chosen = p.page_id) }),
+        fbAvatar(p.page_picture, p.page_name), h("span", { class: "fb-name" }, p.page_name)))),
+    h("div", { class: "row" }, go, h("button", { class: "btn ghost", type: "button", onclick: () => d.close() }, "Cancel")));
+  go.onclick = async () => {
+    go.disabled = true;
+    try {
+      const name = await db.rpc("facebook_choose", { p_pending: pending, p_page: chosen });
+      d.close();
+      toast(`Connected ${name}.`);
+      account();
+    } catch (x) { go.disabled = false; toast(x.message, true); }
+  };
+}
+function facebookCard(row, reqs) {
+  const s = state.site;
+  if (!row) {
+    const btn = h("button", { class: "btn blue small", type: "button" }, fbIcon(), "Connect Facebook");
+    btn.onclick = () => connectFacebook(btn);
+    return h("div", { class: "card fb-card" }, h("div", { class: "spread" },
+      h("div", {}, h("p", { class: "fb-title" }, "Show your Facebook posts on your website"),
+        h("p", { class: "muted small" }, "Connect the Facebook Page you post on. Better Tym then adds your newest posts to your site, and they update on their own.")),
+      btn));
+  }
+  const asked = reqs.find((r) => r.status !== "done" && /facebook/i.test(r.body));
+  const askBtn = h("button", { class: "btn blue small", type: "button" }, "Ask Better Tym to add it");
+  askBtn.onclick = async () => {
+    askBtn.disabled = true;
+    try {
+      await db.post("requests", { site_id: s.id, body: `Please add my Facebook posts to my website. Connected Page: ${row.page_name}.` });
+      toast("Sent. Better Tym will be in touch.");
+      account();
+    } catch (x) { askBtn.disabled = false; toast(x.message, true); }
+  };
+  const again = h("button", { class: "linkbtn", type: "button" }, "Connect a different Page");
+  again.onclick = () => connectFacebook(again);
+  const off = h("button", { class: "linkbtn danger-link", type: "button" }, "Disconnect");
+  off.onclick = async () => {
+    if (!(await confirmBox("Disconnect Facebook?", `Posts from ${row.page_name} will stop showing on your website. You can connect again any time.`, "Disconnect", true))) return;
+    try { await db.rpc("facebook_disconnect", { p_site: s.id }); toast("Disconnected."); account(); } catch (x) { toast(x.message, true); }
+  };
+  return h("div", { class: "card fb-card" },
+    h("div", { class: "fb-connected" }, fbAvatar(row.page_picture, row.page_name),
+      h("div", {}, h("p", { class: "fb-title" }, "Connected to ", h("b", {}, row.page_name)),
+        h("p", { class: "muted small" }, `Since ${fbDate(row.connected_at)}${row.connected_by_email ? ` · by ${row.connected_by_email}` : ""}`))),
+    h("div", { class: "fb-next" }, asked
+      ? h("p", {}, h("b", {}, "Next: "), `you asked Better Tym to add your posts to your website on ${fbDate(asked.created_at)}. They'll be in touch.`)
+      : [h("p", {}, h("b", {}, "Next: "), "ask Better Tym to add your posts to your website."),
+        canEdit() ? askBtn : h("p", { class: "muted small" }, "Email dude@bettertym.com to get it set up.")]),
+    h("p", { class: "row fb-actions" }, again, off));
 }
 
 // ---------- email reminders (each person opts in) ----------
@@ -1911,7 +2035,7 @@ const routes = [
   [/^#\/customers(?:\?(.*))?$/, customers],
   [/^#\/customer\/new$/, newCustomer],
   [/^#\/customer\/([\w-]+)$/, customer],
-  [/^#\/account$/, account],
+  [/^#\/account(?:\?facebook=([\w-]+))?$/, account],
   [/^#\/admin$/, admin],
   [/^#\/admin\/requests$/, adminRequests],
   [/^#\/admin\/activity$/, adminActivity],

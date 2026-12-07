@@ -1,5 +1,7 @@
-// Better Tym Facebook feed (test). Reads the newest posts from the Better Tym Facebook Page
-// and returns them as plain JSON for the unlisted test page at bettertym.com/facebooktest/.
+// Better Tym Facebook feed. Reads the newest posts from a client's Facebook Page and returns them
+// as plain JSON for their website: GET ?site=<site slug>&limit=3. The Page is the one the client
+// connected in the portal; its token comes from Vault. With no site, it reads FB_PAGE_TOKEN
+// (the Better Tym test page at bettertym.com/facebooktest/).
 // Public and read-only: the posts are public anyway. The Page access token stays here on the
 // server and never reaches the browser. Posts are cached for 5 minutes and the Page's name and
 // picture for 30, which keeps a small Page well inside Facebook's daily limit on reads.
@@ -7,11 +9,15 @@
 // Each post comes with its like (reaction), comment and share counts. Only counts: never who
 // commented or what they wrote, so nobody's name ends up on a website without asking them.
 //
-// Secret: FB_PAGE_TOKEN, a long-lived Page access token (pages_show_list + pages_read_engagement;
-// add pages_read_user_content for like, comment and share counts).
+// Page tokens need pages_show_list + pages_read_engagement; add pages_read_user_content for like,
+// comment and share counts.
+import { createClient } from "npm:@supabase/supabase-js@2";
 
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const GRAPH = "https://graph.facebook.com/v25.0";
-const TOKEN = Deno.env.get("FB_PAGE_TOKEN") ?? "";
+const ENV_TOKEN = Deno.env.get("FB_PAGE_TOKEN") ?? "";
+const TOKEN_CACHE_MS = 5 * 60 * 1000;
+const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const CACHE_MS = 5 * 60 * 1000;
 const PAGE_CACHE_MS = 30 * 60 * 1000;
 const MAX_POSTS = 12;
@@ -29,7 +35,7 @@ const ATTEMPTS: { fields: string; have: Have }[] = [
   { fields: `${BASE_FIELDS},shares,${REACTIONS}`, have: { likes: true, comments: false, shares: true } },
   { fields: BASE_FIELDS, have: { likes: false, comments: false, shares: false } },
 ];
-let firstAttempt = 0; // remembers what worked, so a missing permission doesn't cost a failed call every time
+const firstAttempt = new Map<string, number>(); // per Page: what worked, so a missing permission doesn't cost a failed call every time
 
 type Post = {
   id: string;
@@ -45,8 +51,10 @@ type Post = {
 };
 type Feed = { page: { name: string; link: string; picture: string | null }; posts: Post[]; counts: Have; fetched_at: string };
 
-let cache: { at: number; limit: number; body: Feed } | null = null;
-let pageCache: { at: number; page: Record<string, any> } | null = null;
+// Everything is kept per site ("" = the FB_PAGE_TOKEN test Page).
+const cache = new Map<string, { at: number; limit: number; body: Feed }>();
+const pageCache = new Map<string, { at: number; page: Record<string, any> }>();
+const tokenCache = new Map<string, { at: number; token: string | null }>();
 
 const HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -57,14 +65,14 @@ const HEADERS = {
 const reply = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...HEADERS, ...extra } });
 
-async function graph(path: string, params: Record<string, string>) {
+async function graph(token: string, path: string, params: Record<string, string>) {
   const url = new URL(`${GRAPH}/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 10000);
   try {
     // The token goes in a header, so it never shows up in a logged URL.
-    const r = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: ctl.signal });
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: ctl.signal });
     const data = await r.json().catch(() => ({}));
     if (!r.ok || data.error) {
       const e = data.error ?? {};
@@ -105,12 +113,12 @@ function toPost(p: Record<string, any>, have: Have): Post | null {
   };
 }
 
-async function loadPosts(limit: number) {
+async function loadPosts(key: string, token: string, limit: number) {
   const n = String(limit + 4); // a few extra, since some posts are skipped
-  for (let i = firstAttempt; i < ATTEMPTS.length; i++) {
+  for (let i = firstAttempt.get(key) ?? 0; i < ATTEMPTS.length; i++) {
     try {
-      const r = await graph("me/posts", { fields: ATTEMPTS[i].fields, limit: n });
-      firstAttempt = i;
+      const r = await graph(token, "me/posts", { fields: ATTEMPTS[i].fields, limit: n });
+      firstAttempt.set(key, i);
       return { data: r.data ?? [], have: ATTEMPTS[i].have };
     } catch (e) {
       // Only a missing permission moves on to fewer counts; anything else is a real failure.
@@ -122,13 +130,14 @@ async function loadPosts(limit: number) {
   throw new Error("unreachable");
 }
 
-async function load(limit: number): Promise<Feed> {
-  const fresh = pageCache && Date.now() - pageCache.at < PAGE_CACHE_MS;
+async function load(key: string, token: string, limit: number): Promise<Feed> {
+  const pc = pageCache.get(key);
+  const fresh = pc && Date.now() - pc.at < PAGE_CACHE_MS;
   const [page, posts] = await Promise.all([
-    fresh ? pageCache!.page : graph("me", { fields: "id,name,link,picture.type(large){url}" }),
-    loadPosts(limit),
+    fresh ? pc!.page : graph(token, "me", { fields: "id,name,link,picture.type(large){url}" }),
+    loadPosts(key, token, limit),
   ]);
-  if (!fresh) pageCache = { at: Date.now(), page };
+  if (!fresh) pageCache.set(key, { at: Date.now(), page });
   return {
     page: {
       name: String(page.name ?? "Better Tym"),
@@ -141,33 +150,56 @@ async function load(limit: number): Promise<Feed> {
   };
 }
 
+// A connected site's Page token, from Vault (cached a few minutes).
+async function tokenFor(site: string): Promise<string | null> {
+  const hit = tokenCache.get(site);
+  if (hit && Date.now() - hit.at < TOKEN_CACHE_MS) return hit.token;
+  const { data, error } = await db.rpc("facebook_token", { p_site: site });
+  if (error) throw new Error(error.message);
+  const token = (data as { token: string }[] | null)?.[0]?.token ?? null;
+  tokenCache.set(site, { at: Date.now(), token });
+  return token;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: HEADERS });
   if (req.method !== "GET") return reply({ error: "method", message: "Use GET." }, 405);
-  if (!TOKEN) {
-    return reply({ error: "not_configured", message: "The Facebook Page isn't connected yet. Add the FB_PAGE_TOKEN secret in Supabase." }, 503);
-  }
-  const asked = Number(new URL(req.url).searchParams.get("limit") ?? 6);
+  const q = new URL(req.url).searchParams;
+  const site = (q.get("site") ?? "").toLowerCase();
+  const asked = Number(q.get("limit") ?? 6);
   const limit = Math.min(MAX_POSTS, Math.max(1, Number.isFinite(asked) ? Math.round(asked) : 6));
 
-  if (cache && cache.limit >= limit && Date.now() - cache.at < CACHE_MS) {
-    return reply({ ...cache.body, posts: cache.body.posts.slice(0, limit) }, 200, { "Cache-Control": "public, max-age=300" });
+  let token = ENV_TOKEN;
+  if (site) {
+    if (!SLUG.test(site)) return reply({ error: "not_connected", message: "No Facebook Page is connected for this site." }, 404);
+    try { token = (await tokenFor(site)) ?? ""; }
+    catch (e) { console.error("facebook feed: token lookup:", (e as Error).message); return reply({ error: "facebook", message: "The feed isn't available right now. Try again in a minute." }, 502); }
+    if (!token) return reply({ error: "not_connected", message: "No Facebook Page is connected for this site." }, 404);
+  } else if (!token) {
+    return reply({ error: "not_configured", message: "The Facebook Page isn't connected yet. Add the FB_PAGE_TOKEN secret in Supabase." }, 503);
+  }
+
+  const hit = cache.get(site);
+  if (hit && hit.limit >= limit && Date.now() - hit.at < CACHE_MS) {
+    return reply({ ...hit.body, posts: hit.body.posts.slice(0, limit) }, 200, { "Cache-Control": "public, max-age=300" });
   }
   try {
-    const body = await load(limit);
-    cache = { at: Date.now(), limit, body };
+    const body = await load(site, token, limit);
+    cache.set(site, { at: Date.now(), limit, body });
     return reply(body, 200, { "Cache-Control": "public, max-age=300" });
   } catch (e) {
     const err = e as { message?: string; code?: number };
     // 190 = the token expired or was revoked; 10/200 = a missing permission.
     const reason = err.code === 190 ? "token" : err.code === 10 || err.code === 200 ? "permission" : "facebook";
     const message = reason === "token"
-      ? "The Facebook token has expired or was turned off. Make a new Page token and replace FB_PAGE_TOKEN."
+      ? (site ? "The Facebook connection needs to be redone. The site's owner can reconnect it in the Better Tym portal."
+              : "The Facebook token has expired or was turned off. Make a new Page token and replace FB_PAGE_TOKEN.")
       : reason === "permission"
-      ? "The Facebook token is missing a permission. It needs pages_show_list and pages_read_engagement."
+      ? "The Facebook connection is missing a permission. Reconnect it to grant it."
       : "Facebook didn't answer. Try again in a minute.";
-    console.error("facebook feed:", err.code, err.message);
-    if (cache) return reply({ ...cache.body, stale: true }, 200); // show the last good copy rather than nothing
+    console.error("facebook feed:", site || "(test page)", err.code, err.message);
+    if (reason === "token") tokenCache.delete(site);
+    if (hit) return reply({ ...hit.body, posts: hit.body.posts.slice(0, limit), stale: true }, 200); // the last good copy beats nothing
     return reply({ error: reason, message }, 502);
   }
 });

@@ -106,7 +106,7 @@ sections:
           - { key: hosting, label: "Package 2 price", max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $79 }
           - { key: allinone, label: "Package 3 price", max: 7, pattern: '^\$[0-9][0-9,]*$', pattern_help: Write prices like $99 }
           - { key: edits, label: Edits a month, max: 6 }
-      - { path: pricing.plans.note, label: Monthly plans small print, type: long, max: 220 }
+      - { path: pricing.plans.note, label: Monthly plans small print, type: long, max: 360 }
       - { path: pricing.extras.title, label: Extras heading, max: 24 }
       - { path: pricing.extras.text, label: Extras text, type: long, max: 240 }
 
@@ -141,7 +141,7 @@ sections:
         max_items: 15
         item:
           - { key: q, label: Question, max: 80 }
-          - { key: a, label: Answer, type: long, max: 400, links: true }
+          - { key: a, label: Answer, type: long, max: 480, links: true }
 
   - id: contact
     title: Contact
