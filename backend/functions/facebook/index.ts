@@ -1,7 +1,7 @@
 // Better Tym Facebook feed (test). Reads the newest posts from the Better Tym Facebook Page
 // and returns them as plain JSON for the unlisted test page at bettertym.com/facebooktest/.
 // Public and read-only: the posts are public anyway. The Page access token stays here on the
-// server and never reaches the browser. Posts are cached for 2 minutes and the Page's name and
+// server and never reaches the browser. Posts are cached for 5 minutes and the Page's name and
 // picture for 30, which keeps a small Page well inside Facebook's daily limit on reads.
 //
 // Each post comes with its like (reaction), comment and share counts. Only counts: never who
@@ -12,7 +12,7 @@
 
 const GRAPH = "https://graph.facebook.com/v25.0";
 const TOKEN = Deno.env.get("FB_PAGE_TOKEN") ?? "";
-const CACHE_MS = 2 * 60 * 1000;
+const CACHE_MS = 5 * 60 * 1000;
 const PAGE_CACHE_MS = 30 * 60 * 1000;
 const MAX_POSTS = 12;
 
@@ -151,12 +151,12 @@ Deno.serve(async (req) => {
   const limit = Math.min(MAX_POSTS, Math.max(1, Number.isFinite(asked) ? Math.round(asked) : 6));
 
   if (cache && cache.limit >= limit && Date.now() - cache.at < CACHE_MS) {
-    return reply({ ...cache.body, posts: cache.body.posts.slice(0, limit) }, 200, { "Cache-Control": "public, max-age=120" });
+    return reply({ ...cache.body, posts: cache.body.posts.slice(0, limit) }, 200, { "Cache-Control": "public, max-age=300" });
   }
   try {
     const body = await load(limit);
     cache = { at: Date.now(), limit, body };
-    return reply(body, 200, { "Cache-Control": "public, max-age=120" });
+    return reply(body, 200, { "Cache-Control": "public, max-age=300" });
   } catch (e) {
     const err = e as { message?: string; code?: number };
     // 190 = the token expired or was revoked; 10/200 = a missing permission.
