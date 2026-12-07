@@ -50,8 +50,13 @@ async function graph(path: string, params: Record<string, string>) {
   }
 }
 
+// Facebook's automatic posts about a new profile picture or cover photo don't belong in a website feed.
+const SKIP_TYPES = new Set(["profile_media", "cover_photo"]);
+const SKIP_STORY = /updated (their|his|her|its) (profile picture|cover photo)/i;
+
 function toPost(p: Record<string, any>): Post | null {
   const att = p.attachments?.data?.[0] ?? {};
+  if (SKIP_TYPES.has(String(att.type ?? "")) || SKIP_STORY.test(String(p.story ?? ""))) return null;
   const text = String(p.message ?? att.description ?? att.title ?? "").trim();
   const image = p.full_picture ?? att.media?.image?.src ?? null;
   if (!text && !image) return null; // nothing worth showing (e.g. a cover photo change with no words)
@@ -69,7 +74,7 @@ async function load(limit: number): Promise<Feed> {
   const [page, posts] = await Promise.all([
     graph("me", { fields: "id,name,link,picture.type(large){url}" }),
     graph("me/posts", {
-      fields: "id,message,created_time,permalink_url,full_picture,attachments{media_type,type,title,description,media}",
+      fields: "id,message,story,created_time,permalink_url,full_picture,attachments{media_type,type,title,description,media}",
       limit: String(limit + 4), // a few extra, since posts with nothing to show are skipped
     }),
   ]);
