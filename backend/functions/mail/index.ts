@@ -6,6 +6,8 @@
 //                and alerts for follow-ups given a time, to whoever set it (phone, else email)
 //   sample       a signed-in person: email yourself your reminders now, to see them
 //   off          the "turn these off" link in a reminder (signed, no sign-in needed)
+//   request      a new "Ask Better Tym" request (the database asks right after it's saved):
+//                emails Better Tym staff once per request; the reminders run catches any missed
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -247,7 +249,52 @@ async function runReminders() {
       if (claimed && (await send(withUnsubscribe(await weeklyEmail(t, now.date)))).ok) sent++;
     }
   }
-  return { checked, sent, followups: await timedFollowUps() };
+  return { checked, sent, followups: await timedFollowUps(), requests: await waitingRequests() };
+}
+
+// ---------- new requests from the portal, to Better Tym ----------
+type Req = { id: string; body: string; created_at: string; site_name: string; site_slug: string; asked_by: string | null; facebook_page: string | null; staff_emails: string[] };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function requestEmail(r: Req) {
+  const who = r.asked_by || "Someone";
+  const oneLine = r.body.replace(/\s+/g, " ").trim();
+  const subject = `Request from ${r.site_name}: ${oneLine.length > 60 ? oneLine.slice(0, 57) + "…" : oneLine}`;
+  const href = `${PORTAL_URL}#/admin/requests`;
+  const feed = r.facebook_page && /facebook/i.test(r.body)
+    ? `${SUPABASE_URL}/functions/v1/facebook?site=${encodeURIComponent(r.site_slug)}&limit=3` : null;
+  const to = r.staff_emails.length ? r.staff_emails : ["dude@bettertym.com"];
+  const replyTo = r.asked_by && EMAIL_RE.test(r.asked_by) ? r.asked_by : undefined;
+  const text = `${who} asked Better Tym for this on ${r.site_name}:\n\n${r.body}\n\n` +
+    (feed ? `Their connected Facebook Page: ${r.facebook_page}\nFeed address for their site: ${feed}\n\n` : "") +
+    `See it in the portal: ${href}` + (replyTo ? `\n\nReply to this email to answer ${replyTo}.` : "");
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#11151F;max-width:560px">` +
+    `<p style="font-size:20px;font-weight:700;margin:0 0 10px">New request from ${esc(r.site_name)}</p>` +
+    `<p style="margin:0 0 10px">${esc(who)} asked:</p>` +
+    `<blockquote style="margin:0 0 14px;padding:10px 14px;border-left:4px solid #1F44D1;background:#F3F5FB;white-space:pre-wrap">${esc(r.body)}</blockquote>` +
+    (feed ? `<p style="margin:0 0 6px">Their connected Facebook Page: <b>${esc(r.facebook_page!)}</b></p><p style="margin:0 0 6px">Feed address for their site:</p><p style="margin:0;font-family:Consolas,Menlo,monospace;font-size:13px;word-break:break-all">${esc(feed)}</p>` : "") +
+    button(href, "Open requests in the portal") +
+    (replyTo ? `<p style="margin:24px 0 0;font-size:12px;color:#888">Reply to this email to answer ${esc(replyTo)}.</p>` : "") + `</div>`;
+  return { from: REMINDER_FROM, to, subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) };
+}
+
+// Claim, then send; a send that fails is released so the next run tries again.
+async function emailRequest(id: string): Promise<boolean> {
+  if (!UUID_RE.test(id)) return false;
+  const { data, error } = await db.rpc("request_email_claim", { p_id: id });
+  if (error) { console.error("request email claim", error.message); return false; }
+  const r = (data as Req[] | null)?.[0];
+  if (!r) return false;
+  const sent = await send(requestEmail(r));
+  if (!sent.ok) await db.rpc("request_email_release", { p_id: id });
+  return sent.ok;
+}
+async function waitingRequests() {
+  const { data, error } = await db.rpc("request_email_waiting");
+  if (error) { console.error("waiting requests", error.message); return 0; }
+  let sent = 0;
+  for (const id of (data ?? []) as string[]) if (await emailRequest(String(id))) sent++;
+  return sent;
 }
 
 // Follow-ups given a time: an alert on the phone of whoever set it, or an email if they have no alerts on.
@@ -302,6 +349,7 @@ Deno.serve(async (req) => {
 
   try {
     if (body.action === "reminders") return reply(await runReminders(), 200, origin);
+    if (body.action === "request") return reply({ sent: await emailRequest(String(body.id ?? "")) }, 200, origin);
 
     if (body.action === "off") {
       const t = await readOffToken(String(body.token ?? ""));
