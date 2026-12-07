@@ -32,9 +32,9 @@ h1{font-family:var(--display);font-weight:400;text-transform:uppercase;line-heig
 .lede{color:var(--muted);max-width:52ch;margin:.6em 0 0}
 .btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;padding:.75em 1.25em;border-radius:999px;background:var(--cobalt);color:var(--on-cobalt);text-decoration:none;white-space:nowrap}
 .btn svg{width:1.1em;height:1.1em;fill:currentColor}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:22px;align-items:start}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}
+.card img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;background:var(--line)}
 .card .body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:10px;flex:1}
 .card time{font-size:.85rem;font-weight:600;color:var(--muted)}
 .card p{margin:0;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
