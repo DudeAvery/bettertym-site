@@ -223,3 +223,4 @@ button.back{border:0;background:none;padding:0;cursor:pointer;color:var(--cobalt
 .fb-name{font-weight:600}
 .feed-url{display:flex;gap:8px;align-items:center;margin-top:8px}
 .feed-url code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.pill.replied{color:var(--cobalt);border-color:currentColor}

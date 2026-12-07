@@ -8,7 +8,7 @@ const CFG = Object.assign({
 }, window.BT_CONFIG || {});
 
 // Filled in with the release's commit when the site is built, so Account can show which version is running.
-const BUILD = "55d6f59";
+const BUILD = "e720fb8";
 window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];
@@ -1236,7 +1236,7 @@ async function account(fbResult) {
   const [siteRow, members, reqs, fbRow] = await Promise.all([
     db.get(`sites?select=notify_email,alert_push,reminders_on,timezone&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
     isOwner() ? db.get(`site_members?select=role&site_id=eq.${s.id}`).catch(() => []) : Promise.resolve(null),
-    db.get(`requests?select=id,body,status,created_at&site_id=eq.${s.id}&order=created_at.desc&limit=20`).catch(() => []),
+    db.get(`requests?select=id,body,status,created_at,responded_at&site_id=eq.${s.id}&order=created_at.desc&limit=20`).catch(() => []),
     isOwner() ? db.get(`site_facebook?select=page_name,page_picture,connected_at,connected_by_email&site_id=eq.${s.id}`).then((r) => r[0] || null).catch(() => undefined) : Promise.resolve(undefined),
   ]);
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -1264,8 +1264,9 @@ async function account(fbResult) {
       },
     }, h("div", { class: "field" }, h("label", { class: "label", for: "ask" }, "What do you need?"), ask), sendBtn) : null,
     reqs.length ? h("ul", { class: "list card", style: "margin-top:16px" }, reqs.map((r) => h("li", {}, h("div", { class: "item" },
-      h("span", { class: "grow" }, h("span", { class: "sub" }, r.body), h("span", { class: "when" }, fmtWhen(r.created_at))),
-      h("span", { class: `pill ${r.status === "done" ? "ok" : ""}` }, { open: "Waiting", in_progress: "In progress", done: "Done" }[r.status]))))) : null,
+      h("span", { class: "grow" }, h("span", { class: "sub" }, r.body),
+        h("span", { class: "when" }, fmtWhen(r.created_at), r.responded_at ? ` · Better Tym replied by email ${fmtWhen(r.responded_at)}` : "")),
+      reqPill(r))))) : null,
     members ? [h("h2", {}, "Team"), h("div", { class: "card team-card" },
       h("div", { class: "spread" },
         h("div", {}, h("p", { class: "team-count" }, h("b", {}, members.length), members.length === 1 ? " person can sign in" : " people can sign in"),
@@ -1310,13 +1311,14 @@ async function admin() {
 }
 async function adminRequests() {
   if (staffOnly()) return;
-  const rows = await db.get("requests?select=id,body,status,created_at,sites(name)&order=created_at.desc&limit=100");
+  const rows = await db.get("requests?select=id,body,status,created_at,responded_at,responded_by,sites(name)&order=created_at.desc&limit=100");
   page(back("#/admin", "Admin"), h("h1", {}, "Requests"),
     rows.length ? h("ul", { class: "list card" }, rows.map((r) => {
       const sel = h("select", { "aria-label": "Status", onchange: async (e) => {
         try { await db.patch(`requests?id=eq.${r.id}`, { status: e.target.value }); toast("Updated."); } catch (x) { toast(x.message, true); }
-      } }, [["open", "Waiting"], ["in_progress", "In progress"], ["done", "Done"]].map(([v, t]) => h("option", { value: v, selected: v === r.status }, t)));
-      return h("li", {}, h("div", { class: "item" }, h("span", { class: "grow" }, h("span", { class: "title" }, r.sites?.name || ""), h("span", { class: "sub" }, r.body), h("span", { class: "when" }, fmtWhen(r.created_at))), h("span", { style: "width:150px" }, sel)));
+      } }, REQ_STATUS.map(([v, t]) => h("option", { value: v, selected: v === r.status }, t)));
+      return h("li", {}, h("div", { class: "item" }, h("span", { class: "grow" }, h("span", { class: "title" }, r.sites?.name || ""), h("span", { class: "sub" }, r.body),
+        h("span", { class: "when" }, fmtWhen(r.created_at), r.responded_at ? ` · ${r.responded_by || "Better Tym"} replied ${fmtWhen(r.responded_at)}` : "")), h("span", { style: "width:150px" }, sel)));
     })) : h("p", { class: "card muted" }, "No requests yet."));
 }
 async function adminActivity() {
@@ -1476,6 +1478,11 @@ function feedAddress(url) {
   return h("div", { class: "feed-url" }, h("code", {}, url), copy);
 }
 
+// ---------- requests to Better Tym ----------
+const REQ_STATUS = [["open", "Waiting"], ["responded", "Responded"], ["in_progress", "In progress"], ["done", "Done"]];
+const reqLabel = (st) => Object.fromEntries(REQ_STATUS)[st] || "Waiting";
+const reqPill = (r) => h("span", { class: `pill ${r.status === "done" ? "ok" : r.status === "responded" ? "replied" : ""}` }, reqLabel(r.status));
+
 // ---------- Facebook Page (owners connect it; Better Tym adds the feed to their site) ----------
 const FB_PATH = "M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a9 9 0 0 1 1.141.195v3.325a9 9 0 0 0-.653-.036 27 27 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.7 1.7 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647"; // Simple Icons, CC0
 const FB_RESULTS = {
@@ -1570,7 +1577,9 @@ function facebookCard(row, reqs) {
       h("div", {}, h("p", { class: "fb-title" }, "Connected to ", h("b", {}, row.page_name)),
         h("p", { class: "muted small" }, `Since ${fbDate(row.connected_at)}${row.connected_by_email ? ` · by ${row.connected_by_email}` : ""}`))),
     h("div", { class: "fb-next" }, asked
-      ? h("p", {}, h("b", {}, "Next: "), `you asked Better Tym to add your posts to your website on ${fbDate(asked.created_at)}. They'll be in touch.`)
+      ? h("p", {}, h("b", {}, "Next: "), asked.status === "responded" && asked.responded_at
+        ? `Better Tym replied by email on ${fbDate(asked.responded_at)} about adding your posts. Check your inbox.`
+        : `you asked Better Tym to add your posts to your website on ${fbDate(asked.created_at)}. They'll be in touch.`)
       : [h("p", {}, h("b", {}, "Next: "), "ask Better Tym to add your posts to your website."),
         canEdit() ? askBtn : h("p", { class: "muted small" }, "Email dude@bettertym.com to get it set up.")]),
     h("p", { class: "row fb-actions" }, again, off));
