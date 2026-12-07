@@ -17,6 +17,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const GRAPH = "https://graph.facebook.com/v25.0";
 const ENV_TOKEN = Deno.env.get("FB_PAGE_TOKEN") ?? "";
 const TOKEN_CACHE_MS = 5 * 60 * 1000;
+const NONE_CACHE_MS = 30 * 1000; // "not connected" is remembered briefly, so a new connection shows up fast
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const CACHE_MS = 5 * 60 * 1000;
 const PAGE_CACHE_MS = 30 * 60 * 1000;
@@ -51,7 +52,8 @@ type Post = {
 };
 type Feed = { page: { name: string; link: string; picture: string | null }; posts: Post[]; counts: Have; fetched_at: string };
 
-// Everything is kept per site ("" = the FB_PAGE_TOKEN test Page).
+// Posts and Page details are kept per site and token ("" = the FB_PAGE_TOKEN test Page), so
+// connecting a different Page shows the new one as soon as its token is read.
 const cache = new Map<string, { at: number; limit: number; body: Feed }>();
 const pageCache = new Map<string, { at: number; page: Record<string, any> }>();
 const tokenCache = new Map<string, { at: number; token: string | null }>();
@@ -150,10 +152,10 @@ async function load(key: string, token: string, limit: number): Promise<Feed> {
   };
 }
 
-// A connected site's Page token, from Vault (cached a few minutes).
+// A connected site's Page token, from Vault (cached a few minutes; "none" for 30 seconds).
 async function tokenFor(site: string): Promise<string | null> {
   const hit = tokenCache.get(site);
-  if (hit && Date.now() - hit.at < TOKEN_CACHE_MS) return hit.token;
+  if (hit && Date.now() - hit.at < (hit.token ? TOKEN_CACHE_MS : NONE_CACHE_MS)) return hit.token;
   const { data, error } = await db.rpc("facebook_token", { p_site: site });
   if (error) throw new Error(error.message);
   const token = (data as { token: string }[] | null)?.[0]?.token ?? null;
@@ -179,13 +181,14 @@ Deno.serve(async (req) => {
     return reply({ error: "not_configured", message: "The Facebook Page isn't connected yet. Add the FB_PAGE_TOKEN secret in Supabase." }, 503);
   }
 
-  const hit = cache.get(site);
+  const key = `${site}|${token.slice(-16)}`;
+  const hit = cache.get(key);
   if (hit && hit.limit >= limit && Date.now() - hit.at < CACHE_MS) {
     return reply({ ...hit.body, posts: hit.body.posts.slice(0, limit) }, 200, { "Cache-Control": "public, max-age=300" });
   }
   try {
-    const body = await load(site, token, limit);
-    cache.set(site, { at: Date.now(), limit, body });
+    const body = await load(key, token, limit);
+    cache.set(key, { at: Date.now(), limit, body });
     return reply(body, 200, { "Cache-Control": "public, max-age=300" });
   } catch (e) {
     const err = e as { message?: string; code?: number };

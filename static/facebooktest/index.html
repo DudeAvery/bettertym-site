@@ -124,7 +124,7 @@ h2{font-family:var(--display);font-weight:400;text-transform:uppercase;line-heig
 
 <script>
 (function () {
-  var ENDPOINT = "https://zrwveutuuikapjspmpoq.supabase.co/functions/v1/facebook?limit=3";
+  var ENDPOINT = "https://zrwveutuuikapjspmpoq.supabase.co/functions/v1/facebook?site=bettertym&limit=3"; // the Page connected in the portal, like a client site
   var SEE_MORE_AT = 220; // characters shown before "See more"
   var feed = document.getElementById("feed"), stamp = document.getElementById("stamp"), hint = document.getElementById("hint");
   var NS = "http://www.w3.org/2000/svg";
@@ -287,7 +287,8 @@ h2{font-family:var(--display);font-weight:400;text-transform:uppercase;line-heig
       .then(function (res) {
         if (res.ok) return render(res.data);
         var d = res.data || {};
-        if (d.error === "not_configured") notice("info", "Not connected yet", "The feed is ready, but the Facebook Page hasn't been connected. Once the Page token is saved in Supabase, posts will show up here.", false);
+        if (d.error === "not_connected") notice("info", "Not connected yet", "No Facebook Page is connected to Better Tym. Connect it in the portal under Account \u2192 Facebook, then reload this page. Posts show up within a minute.", false);
+        else if (d.error === "not_configured") notice("info", "Not connected yet", "The feed is ready, but the Facebook Page hasn't been connected. Once the Page token is saved in Supabase, posts will show up here.", false);
         else notice("error", "Couldn't load the posts", d.message || "Something went wrong. Try again in a minute.", true);
       })
       .catch(function () { notice("error", "Couldn't load the posts", "The feed service didn't answer. Check your connection and try again.", true); });
