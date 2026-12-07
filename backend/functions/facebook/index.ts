@@ -3,12 +3,31 @@
 // Public and read-only: the posts are public anyway. The Page access token stays here on the
 // server and never reaches the browser. Answers are cached for 5 minutes to go easy on Meta.
 //
-// Secret: FB_PAGE_TOKEN, a long-lived Page access token (pages_show_list + pages_read_engagement).
+// Each post comes with its like (reaction), comment and share counts. Only counts: never who
+// commented or what they wrote, so nobody's name ends up on a website without asking them.
+//
+// Secret: FB_PAGE_TOKEN, a long-lived Page access token (pages_show_list + pages_read_engagement;
+// add pages_read_user_content for comment counts).
 
 const GRAPH = "https://graph.facebook.com/v25.0";
 const TOKEN = Deno.env.get("FB_PAGE_TOKEN") ?? "";
 const CACHE_MS = 5 * 60 * 1000;
 const MAX_POSTS = 12;
+
+const BASE_FIELDS =
+  "id,message,story,created_time,permalink_url,full_picture," +
+  "attachments{media_type,type,title,description,media,subattachments.limit(20){media_type}}";
+// Counts, from most to least: comment counts need pages_read_user_content, likes (reactions) and
+// shares only pages_read_engagement. The feed uses the first set the token is allowed to read.
+const REACTIONS = "reactions.summary(total_count).limit(0)";
+const COMMENTS = "comments.summary(total_count).limit(0)";
+type Have = { likes: boolean; comments: boolean; shares: boolean };
+const ATTEMPTS: { fields: string; have: Have }[] = [
+  { fields: `${BASE_FIELDS},shares,${REACTIONS},${COMMENTS}`, have: { likes: true, comments: true, shares: true } },
+  { fields: `${BASE_FIELDS},shares,${REACTIONS}`, have: { likes: true, comments: false, shares: true } },
+  { fields: BASE_FIELDS, have: { likes: false, comments: false, shares: false } },
+];
+let firstAttempt = 0; // remembers what worked, so a missing permission doesn't cost a failed call every time
 
 type Post = {
   id: string;
@@ -16,9 +35,13 @@ type Post = {
   date: string;
   link: string;
   image: string | null;
-  kind: string;
+  kind: string; // photo, video, link, status...
+  photos: number; // how many photos in an album post (1 for a single photo)
+  likes: number | null; // null when Facebook didn't give counts
+  comments: number | null;
+  shares: number | null;
 };
-type Feed = { page: { name: string; link: string; picture: string | null }; posts: Post[]; fetched_at: string };
+type Feed = { page: { name: string; link: string; picture: string | null }; posts: Post[]; counts: Have; fetched_at: string };
 
 let cache: { at: number; limit: number; body: Feed } | null = null;
 
@@ -53,30 +76,53 @@ async function graph(path: string, params: Record<string, string>) {
 // Facebook's automatic posts about a new profile picture or cover photo don't belong in a website feed.
 const SKIP_TYPES = new Set(["profile_media", "cover_photo"]);
 const SKIP_STORY = /updated (their|his|her|its) (profile picture|cover photo)/i;
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-function toPost(p: Record<string, any>): Post | null {
+function toPost(p: Record<string, any>, have: Have): Post | null {
   const att = p.attachments?.data?.[0] ?? {};
   if (SKIP_TYPES.has(String(att.type ?? "")) || SKIP_STORY.test(String(p.story ?? ""))) return null;
   const text = String(p.message ?? att.description ?? att.title ?? "").trim();
   const image = p.full_picture ?? att.media?.image?.src ?? null;
-  if (!text && !image) return null; // nothing worth showing (e.g. a cover photo change with no words)
+  if (!text && !image) return null; // nothing worth showing
+  const subs = att.subattachments?.data ?? [];
+  const type = String(att.type ?? "");
+  const kind = /video/.test(type) || att.media_type === "video" ? "video"
+    : String(att.media_type ?? (type || (image ? "photo" : "status"))).toLowerCase();
   return {
     id: String(p.id),
-    text: text.slice(0, 2000),
+    text: text.slice(0, 5000),
     date: String(p.created_time ?? ""),
     link: String(p.permalink_url ?? `https://www.facebook.com/${p.id}`),
     image,
-    kind: String(att.media_type ?? att.type ?? (image ? "photo" : "status")).toLowerCase(),
+    kind,
+    photos: subs.length || (image ? 1 : 0),
+    likes: have.likes ? num(p.reactions?.summary?.total_count) ?? 0 : null,
+    comments: have.comments ? num(p.comments?.summary?.total_count) ?? 0 : null,
+    shares: have.shares ? num(p.shares?.count) ?? 0 : null,
   };
+}
+
+async function loadPosts(limit: number) {
+  const n = String(limit + 4); // a few extra, since some posts are skipped
+  for (let i = firstAttempt; i < ATTEMPTS.length; i++) {
+    try {
+      const r = await graph("me/posts", { fields: ATTEMPTS[i].fields, limit: n });
+      firstAttempt = i;
+      return { data: r.data ?? [], have: ATTEMPTS[i].have };
+    } catch (e) {
+      // Only a missing permission moves on to fewer counts; anything else is a real failure.
+      const code = (e as { code?: number }).code;
+      if ((code !== 10 && code !== 200 && code !== 100) || i === ATTEMPTS.length - 1) throw e;
+      console.error("facebook feed: fewer counts:", code, (e as Error).message);
+    }
+  }
+  throw new Error("unreachable");
 }
 
 async function load(limit: number): Promise<Feed> {
   const [page, posts] = await Promise.all([
     graph("me", { fields: "id,name,link,picture.type(large){url}" }),
-    graph("me/posts", {
-      fields: "id,message,story,created_time,permalink_url,full_picture,attachments{media_type,type,title,description,media}",
-      limit: String(limit + 4), // a few extra, since posts with nothing to show are skipped
-    }),
+    loadPosts(limit),
   ]);
   return {
     page: {
@@ -84,7 +130,8 @@ async function load(limit: number): Promise<Feed> {
       link: String(page.link ?? `https://www.facebook.com/profile.php?id=${page.id}`),
       picture: page.picture?.data?.url ?? null,
     },
-    posts: (posts.data ?? []).map(toPost).filter(Boolean).slice(0, limit) as Post[],
+    posts: posts.data.map((p: Record<string, any>) => toPost(p, posts.have)).filter(Boolean).slice(0, limit) as Post[],
+    counts: posts.have,
     fetched_at: new Date().toISOString(),
   };
 }
