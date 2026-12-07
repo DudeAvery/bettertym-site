@@ -8,7 +8,7 @@ const CFG = Object.assign({
 }, window.BT_CONFIG || {});
 
 // Filled in with the release's commit when the site is built, so Account can show which version is running.
-const BUILD = "a2d2a85";
+const BUILD = "e0301e9";
 window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];

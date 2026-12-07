@@ -16,6 +16,8 @@
   --cobalt:#1F44D1; --on-cobalt:#FFFFFF; --marker:#FFD02E; --alert:#C2261D;
   --display:"Anton","Impact","Arial Narrow Bold",sans-serif;
   --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --post-font:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --post-muted:#65676B; --post-line:#E4E6EB;
 }
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1.0625rem;line-height:1.6}
@@ -24,46 +26,87 @@ a{color:var(--cobalt)}
 .testbar{background:var(--ink);color:#C9CFDB;font-size:.85rem;padding:8px 0}
 .testbar .wrap{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
 .testbar a{color:#fff}
-section{padding:64px 0 80px}
+section{padding:64px 0 72px}
 .eyebrow{font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-size:.85rem;margin:0}
-h1{font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:1.08;font-size:clamp(2.2rem,6vw,3.4rem);margin:.2em 0 0}
+h2{font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:1.08;font-size:clamp(2.2rem,6vw,3.4rem);margin:.2em 0 0}
 .sticker{display:inline-block;white-space:nowrap;background:var(--marker);padding:0 .18em;border-radius:3px;transform:rotate(-2deg)}
-.head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:32px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
 .lede{color:var(--muted);max-width:52ch;margin:.6em 0 0}
 .btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;padding:.75em 1.25em;border-radius:999px;background:var(--cobalt);color:var(--on-cobalt);text-decoration:none;white-space:nowrap}
 .btn svg{width:1.1em;height:1.1em;fill:currentColor}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:22px;align-items:start}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.card img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;background:var(--line)}
-.card .body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:10px;flex:1}
-.card time{font-size:.85rem;font-weight:600;color:var(--muted)}
-.card p{margin:0;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
-.card .more{margin-top:auto;font-weight:700;text-decoration:none}
-.card .more:hover{text-decoration:underline}
-.skeleton .block{background:linear-gradient(90deg,#E4E8EF,#EEF1F5,#E4E8EF);background-size:200% 100%;animation:shimmer 1.2s infinite}
-.skeleton .img{aspect-ratio:4/3}
-.skeleton .line{height:14px;border-radius:7px;margin-bottom:10px}
+
+/* The posts: a swipeable row on phones, a grid on bigger screens */
+.feed{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 12px;margin:0 -20px;scrollbar-width:none;align-items:flex-start}
+.feed::-webkit-scrollbar{display:none}
+.feed > *{flex:0 0 86%;scroll-snap-align:center}
+@media (min-width:760px){
+  .feed{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;overflow:visible;padding:0;margin:0;align-items:start}
+  .feed > *{min-width:0}
+}
+@media (min-width:1040px){ .feed{grid-template-columns:repeat(3,1fr)} }
+.swipe-hint{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+@media (min-width:760px){ .swipe-hint{display:none} }
+
+/* One post, laid out like a Facebook post */
+.post{background:var(--surface);border:1px solid var(--post-line);border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.06);font-family:var(--post-font);font-size:.95rem;line-height:1.38;color:#050505;overflow:hidden}
+.post a{text-decoration:none}
+.post-head{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
+.avatar{width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;background:var(--marker);display:block}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.who{min-width:0;flex:1}
+.name{font-weight:700;color:#050505;font-size:.95rem}
+.name:hover{text-decoration:underline}
+.meta{display:flex;align-items:center;gap:4px;color:var(--post-muted);font-size:.8rem}
+.meta a{color:inherit}
+.meta a:hover{text-decoration:underline}
+.meta svg{width:12px;height:12px;fill:currentColor}
+.open-fb{flex:none;color:var(--post-muted);display:grid;place-items:center;width:32px;height:32px;border-radius:50%}
+.open-fb:hover{background:#F0F2F5}
+.open-fb svg{width:18px;height:18px;fill:currentColor}
+.post-text{padding:0 14px 10px;white-space:pre-line;overflow-wrap:anywhere}
+.post-text a{color:var(--cobalt);font-weight:500}
+.post-text a:hover{text-decoration:underline}
+.see-more{font:inherit;font-weight:600;color:#050505;background:none;border:0;padding:0;cursor:pointer}
+.see-more:hover{text-decoration:underline}
+.media{display:block;position:relative;background:#F0F2F5;border-top:1px solid var(--post-line);border-bottom:1px solid var(--post-line)}
+.media img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover}
+.play{position:absolute;inset:0;margin:auto;width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
+.play svg{width:26px;height:26px;fill:#fff;margin-left:4px}
+.more-photos{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.65);color:#fff;font-weight:700;font-size:.85rem;padding:4px 10px;border-radius:999px}
+.stats{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;color:var(--post-muted);font-size:.85rem}
+.likes{display:flex;align-items:center;gap:6px}
+.like-badge{width:18px;height:18px;border-radius:50%;background:var(--cobalt);display:grid;place-items:center}
+.like-badge svg{width:10px;height:10px;fill:#fff}
+.stats .right{display:flex;gap:10px;margin-left:auto}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 10px;padding:4px 0;border-top:1px solid var(--post-line)}
+.actions a{display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 4px;border-radius:6px;color:var(--post-muted);font-weight:600;font-size:.88rem}
+.actions a:hover{background:#F0F2F5}
+.actions svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Loading and messages */
+.skeleton .block{background:linear-gradient(90deg,#E4E8EF,#EEF1F5,#E4E8EF);background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:6px}
 @keyframes shimmer{to{background-position:-200% 0}}
 @media (prefers-reduced-motion: reduce){.skeleton .block{animation:none}}
-.notice{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--marker);border-radius:12px;padding:20px 22px;max-width:640px}
+.notice{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--marker);border-radius:12px;padding:20px 22px;max-width:640px;flex:1 1 auto}
 .notice.error{border-left-color:var(--alert)}
-.notice h2{font-size:1.1rem;margin:0 0 6px}
+.notice h3{font-size:1.1rem;margin:0 0 6px}
 .notice p{margin:0;color:var(--muted)}
 .notice button{margin-top:14px;font:inherit;font-weight:700;border:2px solid var(--cobalt);color:var(--cobalt);background:transparent;border-radius:999px;padding:.45em 1em;cursor:pointer}
-.stamp{margin-top:28px;font-size:.85rem;color:var(--muted)}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px;font-size:.88rem;color:var(--muted)}
+.foot a{font-weight:700;text-decoration:none}
 </style>
 </head>
 <body>
-<div class="testbar"><div class="wrap"><span>Test page. Not linked from bettertym.com and hidden from search.</span><a href="/">bettertym.com</a></div></div>
+<div class="testbar"><div class="wrap"><span>Test page. Not linked from bettertym.com and hidden from search. On the homepage this would be one section.</span><a href="/">bettertym.com</a></div></div>
 
 <main>
-<section>
+<section aria-labelledby="fb-title">
   <div class="wrap">
     <div class="head">
       <div>
         <p class="eyebrow">From our Facebook</p>
-        <h1>Fresh off <span class="sticker">the Page.</span></h1>
-        <p class="lede">The newest posts from the Better Tym Facebook Page, pulled in automatically. Post on Facebook and it shows up here within a few minutes.</p>
+        <h2 id="fb-title">Fresh off <span class="sticker">the Page.</span></h2>
+        <p class="lede">What we've been up to lately. Follow along on Facebook for the rest.</p>
       </div>
       <a class="btn" id="follow" href="https://www.facebook.com/profile.php?id=61597092820543" target="_blank" rel="noopener">
         <!-- Facebook icon: Simple Icons (CC0) -->
@@ -72,16 +115,28 @@ h1{font-family:var(--display);font-weight:400;text-transform:uppercase;line-heig
       </a>
     </div>
 
-    <div id="feed" class="grid" aria-live="polite"></div>
-    <p class="stamp" id="stamp"></p>
+    <div id="feed" class="feed" aria-live="polite"></div>
+    <p class="swipe-hint" id="hint" hidden>Swipe for more posts →</p>
+    <div class="foot"><span id="stamp"></span><a id="all" href="https://www.facebook.com/profile.php?id=61597092820543" target="_blank" rel="noopener">See all posts on Facebook →</a></div>
   </div>
 </section>
 </main>
 
 <script>
 (function () {
-  var ENDPOINT = "https://zrwveutuuikapjspmpoq.supabase.co/functions/v1/facebook?limit=6";
-  var feed = document.getElementById("feed"), stamp = document.getElementById("stamp");
+  var ENDPOINT = "https://zrwveutuuikapjspmpoq.supabase.co/functions/v1/facebook?limit=3";
+  var SEE_MORE_AT = 220; // characters shown before "See more"
+  var feed = document.getElementById("feed"), stamp = document.getElementById("stamp"), hint = document.getElementById("hint");
+  var NS = "http://www.w3.org/2000/svg";
+  var ICONS = {
+    globe: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm6.9 6h-2.9a15.6 15.6 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8ZM12 4a13.7 13.7 0 0 1 1.9 4h-3.8A13.7 13.7 0 0 1 12 4ZM4.3 14a7.9 7.9 0 0 1 0-4h3.3a16.5 16.5 0 0 0 0 4Zm.8 2h2.9a15.6 15.6 0 0 0 1.4 3.6A8 8 0 0 1 5.1 16ZM8 8H5.1a8 8 0 0 1 4.3-3.6A15.6 15.6 0 0 0 8 8Zm4 12a13.7 13.7 0 0 1-1.9-4h3.8A13.7 13.7 0 0 1 12 20Zm2.3-6H9.7a14.6 14.6 0 0 1 0-4h4.6a14.6 14.6 0 0 1 0 4Zm.3 5.6a15.6 15.6 0 0 0 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6Zm1.8-5.6a16.5 16.5 0 0 0 0-4h3.3a7.9 7.9 0 0 1 0 4Z"/>',
+    external: '<path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3ZM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>',
+    thumb: '<path d="M2 10h4v12H2zM23 11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3a1.5 1.5 0 0 0-.5-1.1L14.2 2 7.6 8.6A2 2 0 0 0 7 10v10a2 2 0 0 0 2 2h9a2 2 0 0 0 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7Z"/>',
+    play: '<path d="M8 5v14l11-7z"/>',
+    like: '<path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3Zm0 0 4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.3a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.6 20H7"/>',
+    comment: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
+    share: '<path d="M14 5l7 7-7 7M21 12H10a7 7 0 0 0-7 7"/>'
+  };
 
   function el(tag, attrs, text) {
     var e = document.createElement(tag);
@@ -89,55 +144,144 @@ h1{font-family:var(--display);font-weight:400;text-transform:uppercase;line-heig
     if (text != null) e.textContent = text;
     return e;
   }
-  function day(iso) {
-    var d = new Date(iso);
-    return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  function icon(name, cls) {
+    var s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+    if (cls) s.setAttribute("class", cls);
+    s.innerHTML = ICONS[name]; // fixed icon shapes from this file, never from the feed
+    return s;
   }
+  function outLink(href, cls, label) {
+    var a = el("a", { href: href, target: "_blank", rel: "noopener" });
+    if (cls) a.className = cls;
+    if (label) a.setAttribute("aria-label", label);
+    return a;
+  }
+
+  // "Just now", "12m", "3h", "Yesterday at 3:24 PM", "December 5 at 3:24 PM", "December 5, 2025"
+  function when(iso) {
+    var d = new Date(iso); if (isNaN(d)) return "";
+    var now = new Date(), mins = Math.floor((now - d) / 60000);
+    var time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    if (mins < 1) return "Just now";
+    if (mins < 60) return mins + "m";
+    if (mins < 24 * 60) return Math.floor(mins / 60) + "h";
+    var y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return "Yesterday at " + time;
+    if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString("en-US", { month: "long", day: "numeric" }) + " at " + time;
+    return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  }
+  function full(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+  function count(n, one, many) { return n.toLocaleString("en-US") + " " + (n === 1 ? one : many); }
+
+  // Post text with web addresses and hashtags made clickable. Built from text nodes, never HTML.
+  var TOKENS = /(https?:\/\/[^\s<]+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|us|io|co|biz|info|app|dev|site|online|store|shop)\b(?:\/[^\s<]*)?|#[A-Za-z0-9_]+)/gi;
+  function richText(parent, text) {
+    var last = 0, m;
+    TOKENS.lastIndex = 0;
+    while ((m = TOKENS.exec(text))) {
+      var tok = m[0], trail = "";
+      while (/[.,!?;:)\]]$/.test(tok) && tok.charAt(0) !== "#") { trail = tok.slice(-1) + trail; tok = tok.slice(0, -1); }
+      parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var href = tok.charAt(0) === "#" ? "https://www.facebook.com/hashtag/" + encodeURIComponent(tok.slice(1).toLowerCase())
+        : (/^https?:/i.test(tok) ? tok : "https://" + tok);
+      var a = outLink(href); a.textContent = tok; parent.appendChild(a);
+      if (trail) parent.appendChild(document.createTextNode(trail));
+      last = m.index + m[0].length;
+    }
+    parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+  function postText(text) {
+    var box = el("div", { "class": "post-text" });
+    var long = text.length > SEE_MORE_AT + 40 || text.split("\n").length > 6;
+    if (!long) { richText(box, text); return box; }
+    var cut = text.slice(0, SEE_MORE_AT); cut = cut.slice(0, Math.max(cut.lastIndexOf(" "), 120)).replace(/[\s.,;:]+$/, "");
+    richText(box, cut);
+    box.appendChild(document.createTextNode("… "));
+    var more = el("button", { type: "button", "class": "see-more", "aria-expanded": "false" }, "See more");
+    more.addEventListener("click", function () { box.textContent = ""; richText(box, text); });
+    box.appendChild(more);
+    return box;
+  }
+
+  function postCard(p, page) {
+    var card = el("article", { "class": "post" });
+    var head = el("header", { "class": "post-head" });
+    var av = outLink(page.link, "avatar", page.name + " on Facebook");
+    av.appendChild(el("img", { src: page.picture || "/apple-touch-icon.png", alt: "", referrerpolicy: "no-referrer" }));
+    head.appendChild(av);
+    var who = el("div", { "class": "who" });
+    var name = outLink(page.link, "name"); name.textContent = page.name; who.appendChild(name);
+    var meta = el("div", { "class": "meta" });
+    var t = outLink(p.link); t.appendChild(el("time", { datetime: p.date, title: full(p.date) }, when(p.date))); meta.appendChild(t);
+    meta.appendChild(document.createTextNode(" · ")); meta.appendChild(icon("globe"));
+    who.appendChild(meta); head.appendChild(who);
+    var open = outLink(p.link, "open-fb", "Open this post on Facebook"); open.appendChild(icon("external")); head.appendChild(open);
+    card.appendChild(head);
+
+    if (p.text) card.appendChild(postText(p.text));
+    if (p.image) {
+      var media = outLink(p.link, "media", p.kind === "video" ? "Watch this video on Facebook" : "See this photo on Facebook");
+      media.appendChild(el("img", { src: p.image, alt: p.text ? p.text.slice(0, 120) : "Photo from " + page.name, loading: "lazy", referrerpolicy: "no-referrer" }));
+      if (p.kind === "video") { var pl = el("span", { "class": "play" }); pl.appendChild(icon("play")); media.appendChild(pl); }
+      else if (p.photos > 1) media.appendChild(el("span", { "class": "more-photos" }, "+" + (p.photos - 1) + " photos"));
+      card.appendChild(media);
+    }
+
+    var hasCounts = (p.likes || 0) + (p.comments || 0) + (p.shares || 0) > 0;
+    if (hasCounts) {
+      var stats = el("div", { "class": "stats" });
+      if (p.likes) { var l = el("span", { "class": "likes" }); var b = el("span", { "class": "like-badge" }); b.appendChild(icon("thumb")); l.appendChild(b); l.appendChild(document.createTextNode(p.likes.toLocaleString("en-US"))); stats.appendChild(l); }
+      var right = el("span", { "class": "right" });
+      if (p.comments) right.appendChild(el("span", null, count(p.comments, "comment", "comments")));
+      if (p.shares) right.appendChild(el("span", null, count(p.shares, "share", "shares")));
+      stats.appendChild(right);
+      card.appendChild(stats);
+    }
+    var actions = el("div", { "class": "actions" });
+    [["like", "Like"], ["comment", "Comment"], ["share", "Share"]].forEach(function (a) {
+      var link = outLink(p.link, null, a[1] + " on Facebook"); link.appendChild(icon(a[0])); link.appendChild(document.createTextNode(a[1]));
+      link.title = "Opens on Facebook"; actions.appendChild(link);
+    });
+    card.appendChild(actions);
+    return card;
+  }
+
   function skeleton() {
-    feed.className = "grid";
     feed.innerHTML = "";
     for (var i = 0; i < 3; i++) {
-      var c = el("div", { "class": "card skeleton", "aria-hidden": "true" });
-      c.appendChild(el("div", { "class": "block img" }));
-      var b = el("div", { "class": "body" });
-      ["40%", "100%", "90%", "70%"].forEach(function (w) { var l = el("div", { "class": "block line" }); l.style.width = w; b.appendChild(l); });
-      c.appendChild(b); feed.appendChild(c);
+      var c = el("div", { "class": "post skeleton", "aria-hidden": "true" });
+      c.innerHTML = '<div class="post-head"><div class="block" style="width:40px;height:40px;border-radius:50%"></div><div style="flex:1"><div class="block" style="width:45%;height:12px;margin-bottom:6px"></div><div class="block" style="width:25%;height:10px"></div></div></div>' +
+        '<div style="padding:0 14px 12px"><div class="block" style="height:12px;margin-bottom:8px"></div><div class="block" style="width:80%;height:12px"></div></div><div class="block" style="height:220px;border-radius:0"></div><div style="height:46px"></div>';
+      feed.appendChild(c);
     }
   }
   function notice(kind, title, text, retry) {
-    feed.className = "";
-    feed.innerHTML = "";
+    feed.innerHTML = ""; hint.hidden = true;
     var n = el("div", { "class": "notice" + (kind === "error" ? " error" : "") });
-    n.appendChild(el("h2", null, title));
-    n.appendChild(el("p", null, text));
+    n.appendChild(el("h3", null, title)); n.appendChild(el("p", null, text));
     if (retry) { var b = el("button", { type: "button" }, "Try again"); b.addEventListener("click", load); n.appendChild(b); }
     feed.appendChild(n);
   }
   function render(data) {
-    if (data.page && data.page.link) document.getElementById("follow").href = data.page.link;
+    var page = data.page || { name: "Better Tym", link: document.getElementById("follow").href, picture: null };
+    document.getElementById("follow").href = page.link; document.getElementById("all").href = page.link;
     if (!data.posts || !data.posts.length) {
-      notice("info", "No posts yet", "The Page is connected, but it has no posts to show. Post something on Facebook, then refresh this page in a few minutes.", true);
+      notice("info", "No posts yet", "The Page is connected, but it has no posts to show. Post something on Facebook, then refresh in a few minutes.", true);
       return;
     }
-    feed.className = "grid";
     feed.innerHTML = "";
-    data.posts.forEach(function (p) {
-      var card = el("article", { "class": "card" });
-      if (p.image) card.appendChild(el("img", { src: p.image, alt: p.text ? p.text.slice(0, 120) : "Photo from the Better Tym Facebook Page", loading: "lazy", referrerpolicy: "no-referrer" }));
-      var body = el("div", { "class": "body" });
-      body.appendChild(el("time", { datetime: p.date }, day(p.date)));
-      if (p.text) body.appendChild(el("p", null, p.text));
-      body.appendChild(el("a", { "class": "more", href: p.link, target: "_blank", rel: "noopener" }, "View on Facebook →"));
-      card.appendChild(body);
-      feed.appendChild(card);
-    });
+    data.posts.forEach(function (p) { feed.appendChild(postCard(p, page)); });
+    hint.hidden = data.posts.length < 2;
     var t = new Date(data.fetched_at);
-    stamp.textContent = (data.stale ? "Facebook isn't answering right now, so these are the last posts we got, from " : "Pulled from Facebook at ") +
+    stamp.textContent = (data.stale ? "Facebook isn't answering right now, so these are the last posts we got, from " : "Updated ") +
       (isNaN(t) ? "just now" : t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })) + ".";
   }
   function load() {
-    skeleton();
-    stamp.textContent = "";
+    skeleton(); stamp.textContent = "";
     fetch(ENDPOINT, { headers: { accept: "application/json" } })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
