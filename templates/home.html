@@ -32,6 +32,7 @@
       "alternateName": ["BTYM", "Better Tym Web Design"],
       "description": "Website design, development and management, including domain, hosting and email management, for businesses and nonprofits of any size in Northeast Ohio.",
       "url": "https://bettertym.com/",
+      "sameAs": ["{{ site.facebook | j }}"],
       "email": "{{ site.email | j }}",
       "image": "https://bettertym.com/og.png",
       "logo": "https://bettertym.com/apple-touch-icon.png",
@@ -699,7 +700,7 @@ textarea{min-height:140px;resize:vertical}
 <footer class="site-footer">
   <div class="wrap">
     <p>© {{ year }} {{ footer.line | t }}</p>
-    <p><a href="mailto:{{ site.email | a }}">{{ site.email | t }}</a> · <a href="/portal/">Client login</a></p>
+    <p><a href="mailto:{{ site.email | a }}">{{ site.email | t }}</a> · <a href="{{ site.facebook | a }}" target="_blank" rel="me noopener">Facebook</a> · <a href="/portal/">Client login</a></p>
   </div>
 </footer>
 
