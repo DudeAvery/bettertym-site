@@ -11,8 +11,8 @@
 // The person must confirm in the portal while signed in, so a sign-in link someone else started
 // can't attach their Page to a stranger's site. Facebook's own sign-in token is never stored.
 //
-// Secrets: FB_APP_ID, FB_APP_SECRET. Optional: FB_LOGIN_CONFIG_ID (Facebook Login for Business
-// configuration), PORTAL_URL.
+// Secrets: FB_APP_ID, FB_APP_SECRET. Optional: FB_LOGIN_CONFIG_ID (overrides the built-in
+// Facebook Login for Business configuration "Portal connect"; it's public, it's in every sign-in link), PORTAL_URL.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -20,7 +20,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 const APP_ID = Deno.env.get("FB_APP_ID") ?? "";
 const APP_SECRET = Deno.env.get("FB_APP_SECRET") ?? "";
-const CONFIG_ID = Deno.env.get("FB_LOGIN_CONFIG_ID") ?? "";
+const CONFIG_ID = Deno.env.get("FB_LOGIN_CONFIG_ID") || "1743766724044637"; // "Portal connect"
 const PORTAL_URL = Deno.env.get("PORTAL_URL") ?? "https://bettertym.com/portal/";
 const REDIRECT = `${SUPABASE_URL}/functions/v1/facebook-connect`;
 const GRAPH = "https://graph.facebook.com/v25.0";
