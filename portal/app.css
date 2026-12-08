@@ -224,3 +224,59 @@ button.back{border:0;background:none;padding:0;cursor:pointer;color:var(--cobalt
 .feed-url{display:flex;gap:8px;align-items:center;margin-top:8px}
 .feed-url code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .pill.replied{color:var(--cobalt);border-color:currentColor}
+
+/* Website stats */
+.seg{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--surface);margin:4px 0 16px}
+.seg-btn{display:inline-flex;align-items:center;min-height:38px;padding:6px 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.seg-btn[aria-current="true"]{background:var(--ink);color:var(--surface)}
+.stats-body{transition:opacity .2s}
+.tile-label{margin:0;color:var(--muted);font-size:14px}
+.hero-fig{margin:4px 0 2px;font:600 52px/1.05 var(--body);letter-spacing:-.01em}
+.tile-fig{margin:4px 0 2px;font:600 28px/1.1 var(--body)}
+.delta{display:inline-block;font-size:13px;font-weight:600}
+.delta.up{color:var(--ok)}
+.delta.down{color:var(--alert)}
+.delta.flat{color:var(--muted)}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
+.tiles .card{margin:0}
+@media (min-width:600px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.stats-hero .chart{margin-top:14px}
+.chart{position:relative;width:100%;min-height:190px}
+.chart svg{display:block;overflow:visible;touch-action:pan-y}
+.chart svg:focus-visible{outline:3px solid var(--cobalt);outline-offset:4px;border-radius:6px}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .tick{fill:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.chart .line{fill:none;stroke:var(--cobalt);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .area{fill:var(--cobalt);opacity:.1}
+.chart .dot{fill:var(--cobalt);stroke:var(--surface);stroke-width:2}
+.chart .cross{stroke:var(--muted);stroke-width:1}
+.chart .hit{fill:transparent;cursor:crosshair}
+.chart-tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;box-shadow:0 8px 24px -12px rgba(0,0,0,.3);white-space:nowrap}
+.chart-tip b{display:block;font-size:18px;line-height:1.2}
+.chart-tip span{font-size:12px;color:var(--muted)}
+.table-view{margin-top:10px;font-size:14px}
+.table-view summary,.more summary{cursor:pointer;color:var(--cobalt);font-weight:600;padding:6px 0}
+.table-view table{margin-top:6px;font-variant-numeric:tabular-nums}
+.stat-line{margin:0 0 6px;font-weight:600}
+.bars{list-style:none;margin:0;padding:0}
+.bars li{padding:7px 0}
+.bar-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:5px}
+.bar-name{min-width:0;overflow-wrap:anywhere}
+.bar-sub{display:block;font-size:13px;color:var(--muted)}
+.bar-val{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.bar-of{font-weight:400;color:var(--muted);font-size:13px}
+.bar-track{display:block;height:10px}
+.bar-fill{display:block;height:10px;background:var(--cobalt);border-radius:0 4px 4px 0;min-width:2px}
+.chip{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);vertical-align:2px}
+.more{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.list.plain>li{border-top:0}
+.form-row{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 0}
+.mini-tiles{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.mini-tiles .tile-label{font-size:13px}
+.two-cards{display:grid;gap:12px;grid-template-columns:1fr}
+.two-cards .card{margin:0}
+@media (min-width:900px){.two-cards{grid-template-columns:1fr 1fr}}
+.stats-note{margin:16px 0}
+.stats-home{display:block;text-decoration:none;color:inherit}
+.stats-home .more-link{display:inline-block;margin-top:8px;color:var(--cobalt);font-weight:600}
+@media (forced-colors:active){.bar-fill,.chart .area{background:CanvasText;fill:CanvasText}.chart .line{stroke:CanvasText}}
