@@ -21,6 +21,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Better than yo momma's website. Better Tym, web design, development and management in Northeast Ohio.">
 <meta name="twitter:card" content="summary_large_image">
+<script defer src="/stats.js" data-site="bettertym"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -336,6 +337,10 @@ textarea{min-height:140px;resize:vertical}
 
 /* Footer */
 .site-footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-size:.95rem}
+.cookie-note{position:fixed;left:16px;right:16px;bottom:16px;z-index:60;max-width:520px;margin:0 auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 14px 40px -12px rgba(0,0,0,.35)}
+.cookie-note[hidden]{display:none}
+.cookie-note p{margin:0}
+.cookie-note .cookie-btns{display:flex;gap:10px;margin-top:10px}
 .site-footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .site-footer a{white-space:nowrap}
 .site-footer .socials{display:inline-flex;gap:6px;margin-left:12px;vertical-align:middle}
@@ -386,7 +391,7 @@ textarea{min-height:140px;resize:vertical}
 
 <main id="top">
 
-  <div class="hero">
+  <div class="hero" data-stat-name="Top of page">
     <div class="floaters" aria-hidden="true">
       <div class="layer" data-depth="18">
         <div class="fl hide-sm" style="top:10%;left:52%;--d:7s;--r:-8deg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></div>
@@ -421,7 +426,7 @@ textarea{min-height:140px;resize:vertical}
           <div class="pane before" aria-hidden="true"><iframe class="scale" data-w="1000" src="examples/frame-old.html" title="Example of an outdated bakery website" tabindex="-1" scrolling="no"></iframe></div>
           <div class="pane after" aria-hidden="true"><iframe class="scale" data-w="auto" src="examples/frame-new.html" title="Example of the same bakery rebuilt by Better Tym" tabindex="-1" scrolling="no"></iframe></div>
           <div class="demo-foot" aria-hidden="true"><span class="tag b">← Yo momma's site</span><span class="tag a">Better Tym site →</span></div>
-          <input type="range" id="demo-range" min="0" max="100" value="50" aria-label="Compare an old website with a Better Tym website. Slide to reveal more of either.">
+          <input type="range" id="demo-range" data-stat="Before/after slider" min="0" max="100" value="50" aria-label="Compare an old website with a Better Tym website. Slide to reveal more of either.">
           <div class="handle" aria-hidden="true"><span>⇆</span></div>
         </div>
         <p class="demo-cap">Drag to compare. <span class="note">A made-up bakery, before and after.</span> <a href="examples/main-st-bakery.html">See the full demo →</a></p>
@@ -435,7 +440,7 @@ textarea{min-height:140px;resize:vertical}
     </div>
   </div>
 
-  <section id="who" class="flush" aria-labelledby="who-title">
+  <section id="who" data-stat-name="Who it's for" class="flush" aria-labelledby="who-title">
     <div class="wrap">
       <div class="section-head reveal">
         <h2 id="who-title">Any size. Any industry. Zero experience needed.</h2>
@@ -463,7 +468,7 @@ textarea{min-height:140px;resize:vertical}
     </div>
   </section>
 
-  <section id="teardown" aria-labelledby="td-title">
+  <section id="teardown" data-stat-name="Free teardown" aria-labelledby="td-title">
     <div class="wrap td-grid">
       <div class="section-head reveal">
         <h2 id="td-title">Free teardown. Zero feelings hurt.</h2>
@@ -486,7 +491,7 @@ textarea{min-height:140px;resize:vertical}
     </div>
   </section>
 
-  <section id="pricing" aria-labelledby="pricing-title">
+  <section id="pricing" data-stat-name="Prices" aria-labelledby="pricing-title">
     <div class="wrap">
       <div class="section-head reveal">
         <h2 id="pricing-title">Better than yo momma's price tag.</h2>
@@ -576,7 +581,7 @@ textarea{min-height:140px;resize:vertical}
     </div>
   </section>
 
-  <section id="how" aria-labelledby="how-title">
+  <section id="how" data-stat-name="How it works" aria-labelledby="how-title">
     <div class="wrap">
       <div class="section-head reveal">
         <h2 id="how-title">How it works</h2>
@@ -606,7 +611,7 @@ textarea{min-height:140px;resize:vertical}
     </div>
   </section>
 
-  <section id="faq" aria-labelledby="faq-title">
+  <section id="faq" data-stat-name="Questions" aria-labelledby="faq-title">
     <div class="wrap">
       <div class="section-head reveal">
         <h2 id="faq-title">Questions people ask</h2>
@@ -626,7 +631,7 @@ textarea{min-height:140px;resize:vertical}
     </div>
   </section>
 
-  <section id="contact" aria-labelledby="contact-title">
+  <section id="contact" data-stat-name="Contact" aria-labelledby="contact-title">
     <div class="wrap contact-grid">
       <div>
         <div class="section-head">
@@ -639,7 +644,7 @@ textarea{min-height:140px;resize:vertical}
         </div>
       </div>
 
-      <form id="contact-form" novalidate>
+      <form id="contact-form" data-stat="Contact form" novalidate>
         <div class="row2">
           <div class="field">
             <label for="f-name">Your name</label>

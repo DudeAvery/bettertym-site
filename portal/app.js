@@ -8,7 +8,7 @@ const CFG = Object.assign({
 }, window.BT_CONFIG || {});
 
 // Filled in with the release's commit when the site is built, so Account can show which version is running.
-const BUILD = "e720fb8";
+const BUILD = "1710b13";
 window.BT_BUILD = BUILD;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WIDTHS = [320, 375, 768, 1024, 1366, 1440];
@@ -328,6 +328,7 @@ async function home() {
       h("a", { class: "card stat", href: "#/customers?f=due" }, dueBox, h("span", {}, "Follow-ups due")),
       h("a", { class: "card stat", href: "#/account" }, reqBox, h("span", {}, "Open requests to Better Tym")),
       h("a", { class: "card stat", href: "#/history" }, h("span", { class: "muted small" }, "Last change"), h("div", {}, lastBox))),
+    statsHomeCard(),
     standalone ? null : installCard());
   const [leads, last, reqs, due] = await Promise.all([
     db.get(`leads?select=id&site_id=eq.${s.id}&handled=eq.false&is_spam=eq.false&limit=100`).catch(() => null),
@@ -1389,6 +1390,7 @@ async function adminSite(id) {
   const symbol = h("input", { id: "s-symbol", value: s.alert_symbol ?? "🔔", maxlength: "8", autocomplete: "off", style: "max-width:8rem" });
   const teamOn = h("input", { type: "checkbox", id: "s-team", checked: s.team_on !== false });
   const remindOn = h("input", { type: "checkbox", id: "s-remind", checked: s.reminders_on !== false });
+  const statsOn = h("input", { type: "checkbox", id: "s-stats", checked: !!s.stats_on });
   const tz = h("select", { id: "s-tz" }, TIMEZONES.map(([v, t]) => h("option", { value: v, selected: v === s.timezone }, t)));
   if (!TIMEZONES.some(([v]) => v === s.timezone)) tz.prepend(h("option", { value: s.timezone, selected: true }, s.timezone));
   const thanksOn = h("input", { type: "checkbox", id: "s-thanks", checked: !!s.thanks_on });
@@ -1410,7 +1412,7 @@ async function adminSite(id) {
       live_url: live.value.trim() || null, plan: plan.value.trim() || null,
       edits_per_month: edits.value.trim() ? Number(edits.value) : null,
       alert_push: pushOn.checked, alert_preview: preview.checked, alert_symbol: symbol.value.trim(),
-      team_on: teamOn.checked, reminders_on: remindOn.checked, timezone: tz.value,
+      team_on: teamOn.checked, reminders_on: remindOn.checked, timezone: tz.value, stats_on: statsOn.checked,
       thanks_on: thanksOn.checked, thanks_from_name: fromName.value.trim() || null, thanks_from_email: from || null,
       thanks_reply_to: rt || null, thanks_subject: subject.value.trim() || null, thanks_body: message.value.trim() || null,
     };
@@ -1444,6 +1446,7 @@ async function adminSite(id) {
     fld("s-symbol", "Alert symbol", symbol, "Starts every lead alert so it stands out, like 🔔 New lead: Dana. Leave empty for none."),
     h("label", { class: "check", for: "s-team" }, teamOn, "Owners can add and remove their own team"),
     h("label", { class: "check", for: "s-remind" }, remindOn, "Offer email reminders (each person still turns them on for themselves)"),
+    h("label", { class: "check", for: "s-stats" }, statsOn, "Website stats in their portal (top plan). Better Tym always sees them."),
     fld("s-tz", "Time zone", tz, "Reminders go out at 8 AM here."),
     h("h3", { style: "margin-top:24px" }, "Thank-you email"),
     h("p", { class: "muted small" }, "Goes to everyone who fills in the form, from the client's own address. That address's domain has to be set up in Resend first (its DNS records), or it won't send. One per person per day, and only a plain first name is used."),
@@ -1476,6 +1479,249 @@ function feedAddress(url) {
     try { await navigator.clipboard.writeText(url); toast("Copied."); } catch { toast("Couldn't copy. Select the address instead.", true); }
   };
   return h("div", { class: "feed-url" }, h("code", {}, url), copy);
+}
+
+// ---------- website stats (built in; the top plan, and Better Tym for every site) ----------
+const RANGES = [[7, "7 days"], [30, "30 days"], [90, "90 days"]];
+const SOCIAL = new Set(["Facebook", "Instagram", "X", "LinkedIn", "TikTok", "YouTube", "Pinterest", "Reddit", "Nextdoor", "Threads"]);
+const CLICK_KIND = { call: "Call", email: "Email", text: "Text", directions: "Directions", facebook: "Facebook", "facebook-post": "Facebook post",
+  social: "Social", outbound: "Other website", link: "Link", button: "Button" };
+const DEVICE = { phone: "Phones", tablet: "Tablets", desktop: "Computers" };
+const fmtNum = (n) => { n = Number(n) || 0; return n < 10000 ? n.toLocaleString() : new Intl.NumberFormat([], { notation: "compact", maximumFractionDigits: 1 }).format(n); };
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const statDay = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" });
+const fmtSecs = (s) => { s = Math.round(Number(s) || 0); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; };
+const partLabel = (x) => { x = String(x || ""); return /[A-Z ]/.test(x) ? x : x.length <= 3 ? x.toUpperCase() : (x.charAt(0).toUpperCase() + x.slice(1)).replace(/[-_]+/g, " "); };
+
+// "▲ 12% vs the 30 days before", with the arrow and words carrying it as well as the color.
+function delta(cur, prev, days) {
+  cur = Number(cur) || 0; prev = Number(prev) || 0;
+  const span = `the ${days} days before`;
+  if (!prev && !cur) return null;
+  if (!prev) return h("span", { class: "delta up" }, `▲ New, none ${span}`);
+  const d = Math.round(((cur - prev) / prev) * 100);
+  if (d === 0) return h("span", { class: "delta flat" }, `Same as ${span}`);
+  return h("span", { class: `delta ${d > 0 ? "up" : "down"}` }, `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}% vs ${span}`);
+}
+
+// One series over time: a 2px line with a light wash, a crosshair that snaps to the nearest day,
+// the same readout on keyboard focus (arrow keys), and a table view.
+const SVGNS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, ...kids) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) el.setAttribute(k, v);
+  for (const kid of kids) if (kid != null) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+function niceMax(v) {
+  if (v <= 2) return 2;
+  const p = 10 ** Math.floor(Math.log10(v));
+  for (const m of [1, 2, 4, 5, 10]) if (m * p >= v && (m * p) % 2 === 0) return m * p;
+  return 10 * p;
+}
+function lineChart(rows, key, name) {
+  const wrap = h("div", { class: "chart" });
+  const tip = h("div", { class: "chart-tip", hidden: true });
+  let svg = null, at = rows.length - 1, lastW = 0;
+  function draw() {
+    const W = Math.max(260, Math.round(wrap.clientWidth || 600)), H = 190, L = 40, R = 14, T = 14, B = 28;
+    if (W === lastW && svg) return;
+    lastW = W;
+    const vals = rows.map((r) => Number(r[key]) || 0), max = niceMax(Math.max(1, ...vals));
+    const x = (i) => L + (rows.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (rows.length - 1));
+    const y = (v) => T + (H - T - B) * (1 - v / max);
+    const line = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    const area = `${line}L${x(vals.length - 1).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z`;
+    const ticks = [0, max / 2, max];
+    const xl = rows.length > 2 ? [0, Math.floor((rows.length - 1) / 2), rows.length - 1] : rows.map((_, i) => i);
+    const cross = sv("line", { class: "cross", y1: T, y2: H - B, x1: 0, x2: 0, visibility: "hidden" });
+    const dot = sv("circle", { class: "dot", r: 4, cx: 0, cy: 0, visibility: "hidden" });
+    svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", tabindex: "0",
+      "aria-label": `${name} per day, ${statDay(rows[0].day)} to ${statDay(rows[rows.length - 1].day)}. Use the arrow keys to read each day.` },
+      ...ticks.map((t) => sv("line", { class: "grid", x1: L, x2: W - R, y1: y(t), y2: y(t) })),
+      ...ticks.map((t) => sv("text", { class: "tick", x: L - 8, y: y(t) + 4, "text-anchor": "end" }, fmtNum(t))),
+      ...xl.map((i) => sv("text", { class: "tick", x: x(i), y: H - 8, "text-anchor": i === 0 && rows.length > 1 ? "start" : i === rows.length - 1 && rows.length > 1 ? "end" : "middle" }, statDay(rows[i].day))),
+      sv("path", { class: "area", d: area }),
+      sv("path", { class: "line", d: line }),
+      sv("circle", { class: "dot end", r: 4, cx: x(vals.length - 1), cy: y(vals[vals.length - 1]) }),
+      cross, dot,
+      sv("rect", { class: "hit", x: L, y: T, width: W - L - R, height: H - T - B }));
+    const show = (i) => {
+      at = Math.max(0, Math.min(rows.length - 1, i));
+      const cx = x(at), cy = y(vals[at]);
+      cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("visibility", "visible");
+      fill(tip, h("b", {}, fmtNum(vals[at])), h("span", {}, `${name} · ${statDay(rows[at].day)}`));
+      tip.hidden = false;
+      const tw = tip.offsetWidth || 120;
+      tip.style.left = `${Math.max(0, Math.min(W - tw, cx - tw / 2))}px`;
+      tip.style.top = `${Math.max(0, cy - 56)}px`;
+    };
+    const hide = () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.hidden = true; };
+    const nearest = (e) => {
+      const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W;
+      return rows.length === 1 ? 0 : Math.round(((px - L) / (W - L - R)) * (rows.length - 1));
+    };
+    svg.addEventListener("pointermove", (e) => show(nearest(e)));
+    svg.addEventListener("pointerdown", (e) => show(nearest(e)));
+    svg.addEventListener("pointerleave", hide);
+    svg.addEventListener("focus", () => show(at));
+    svg.addEventListener("blur", hide);
+    svg.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show(at + (e.key === "ArrowRight" ? 1 : -1)); }
+      if (e.key === "Home") { e.preventDefault(); show(0); }
+      if (e.key === "End") { e.preventDefault(); show(rows.length - 1); }
+    });
+    fill(wrap, svg, tip);
+  }
+  requestAnimationFrame(draw);
+  if ("ResizeObserver" in window) new ResizeObserver(() => draw()).observe(wrap);
+  const table = h("details", { class: "table-view" }, h("summary", {}, "Show as a table"),
+    h("table", { class: "simple" },
+      h("thead", {}, h("tr", {}, ["Day", "Visitors", "Visits", "Page views"].map((t) => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, rows.slice().reverse().map((r) => h("tr", {}, h("td", {}, statDay(r.day)), h("td", {}, fmtNum(r.visitors)), h("td", {}, fmtNum(r.visits)), h("td", {}, fmtNum(r.pageviews)))))));
+  return [wrap, table];
+}
+
+// Ranked bars: name and value on one line, the bar underneath (one hue; the numbers are printed).
+function barList(rows, total, opts = {}) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return h("ul", { class: "bars" }, rows.map((r) => h("li", {},
+    h("div", { class: "bar-top" },
+      h("span", { class: "bar-name" }, r.name, r.chip ? h("span", { class: "chip" }, r.chip) : null, r.sub ? h("span", { class: "bar-sub" }, r.sub) : null),
+      h("span", { class: "bar-val" }, opts.percent ? `${pct(r.value, total)}%` : fmtNum(r.value), opts.percent ? h("span", { class: "bar-of" }, ` · ${fmtNum(r.value)}`) : null)),
+    h("span", { class: "bar-track", "aria-hidden": "true" }, h("span", { class: "bar-fill", style: `width:${Math.max(1, (r.value / max) * 100).toFixed(1)}%` })))));
+}
+
+function statsGate(x) {
+  if (x && x.status === 403) return banner("Website stats come with the top plan. Ask Better Tym under Account if you'd like them.");
+  return banner(x?.message || "Couldn't load the stats. Try again in a minute.", "bad");
+}
+
+async function statsPage(daysArg) {
+  if (!state.site) return noSite();
+  const s = state.site;
+  const days = RANGES.some(([d]) => d === Number(daysArg)) ? Number(daysArg) : 30;
+  const body = h("div", { class: "stats-body" }, h("p", { class: "loading" }, "Loading…"));
+  const range = h("div", { class: "seg", role: "group", "aria-label": "Time range" }, RANGES.map(([d, t]) =>
+    h("a", { class: "seg-btn", href: `#/stats?d=${d}`, "aria-current": d === days ? "true" : null }, t)));
+  page(h("h1", {}, "Website stats"),
+    h("p", { class: "lede" }, s.name, s.live_url ? [" · ", h("a", { href: s.live_url, target: "_blank", rel: "noopener" }, "View the live site ↗")] : null),
+    siteSwitcher(), range, body);
+  let d, on = true;
+  try {
+    [d, on] = await Promise.all([
+      db.rpc("stats_summary", { p_site: s.id, p_days: days }),
+      isStaff() ? db.get(`sites?select=stats_on&id=eq.${s.id}`).then((r) => r[0]?.stats_on !== false).catch(() => true) : true,
+    ]);
+  } catch (x) { if (x instanceof AuthError) throw x; return fill(body, statsGate(x)); }
+  fill(body, on ? null : banner("This client's plan doesn't include stats, so only Better Tym sees this. Turn them on in Admin."), statsView(d, s));
+}
+
+function statsView(d, s) {
+  const t = d.totals || {}, p = t.prev || {};
+  const own = s.live_url ? `${s.live_url.replace(/\/?$/, "/")}?bt-ignore=1` : "";
+  const note = h("p", { class: "muted small stats-note" },
+    "No cookies and nothing personal: visitors are counted without knowing who they are. ",
+    own ? ["To leave out your own visits, open ", h("a", { href: own, target: "_blank", rel: "noopener" }, own.replace(/^https?:\/\//, "")), " once on each phone and computer you use."] : null);
+  if (!d.first_event) {
+    return [h("div", { class: "card" }, h("h2", { style: "margin-top:0" }, "No visits yet"),
+      h("p", {}, "Stats start with the next visit to the website."),
+      isStaff() ? h("p", { class: "muted small" }, "Better Tym: the site needs ", h("code", {}, `<script defer src="https://bettertym.com/stats.js" data-site="${s.slug}"></script>`), " in its <head>, and its address in Admin → Websites allowed to send forms.") : null),
+      note];
+  }
+  const out = [];
+
+  // The headline: visitors, the trend, and the table view.
+  out.push(h("section", { class: "card stats-hero", "aria-labelledby": "st-visitors" },
+    h("p", { class: "tile-label", id: "st-visitors" }, `Visitors, last ${d.days} days`),
+    h("p", { class: "hero-fig" }, fmtNum(t.visitors)),
+    delta(t.visitors, p.visitors, d.days),
+    lineChart(d.daily || [], "visitors", "Visitors")));
+
+  const tile = (label, value, dl, sub) => h("div", { class: "card tile" }, h("p", { class: "tile-label" }, label), h("p", { class: "tile-fig" }, value), dl, sub ? h("p", { class: "muted small", style: "margin:4px 0 0" }, sub) : null);
+  out.push(h("div", { class: "tiles" },
+    tile("Visits", fmtNum(t.visits), delta(t.visits, p.visits, d.days)),
+    tile("Page views", fmtNum(t.pageviews), delta(t.pageviews, p.pageviews, d.days)),
+    tile("Form messages", fmtNum(t.leads), delta(t.leads, p.leads, d.days), "Leads that came in, spam left out"),
+    tile("Calls, emails & directions", fmtNum(t.contact_clicks), delta(t.contact_clicks, p.contact_clicks, d.days), "Taps on your phone number, email or map"),
+    tile("Time on a page", t.avg_seconds != null ? fmtSecs(t.avg_seconds) : "–", null, "On average")));
+
+  // Where visits come from, social media called out.
+  const sources = (d.sources || []).map((x) => ({ name: x.source, value: Number(x.visits) || 0 }));
+  const visits = sources.reduce((a, b) => a + b.value, 0);
+  const social = sources.filter((x) => SOCIAL.has(x.name)).reduce((a, b) => a + b.value, 0);
+  const fb = sources.find((x) => x.name === "Facebook")?.value || 0;
+  const top = sources.slice(0, 8), rest = sources.slice(8).reduce((a, b) => a + b.value, 0);
+  if (rest) top.push({ name: "Everything else", value: rest });
+  top.forEach((x) => { if (SOCIAL.has(x.name)) x.chip = "Social"; if (x.name === "Direct") x.sub = "Typed in, bookmarks, texts and apps"; });
+  out.push(h("section", { class: "card", "aria-labelledby": "st-src" }, h("h2", { id: "st-src" }, "Where visitors come from"),
+    visits ? h("p", { class: "stat-line" }, social ? `Social media brought ${pct(social, visits)}% of visits${fb ? ` (Facebook ${pct(fb, visits)}%)` : ""}.` : "No visits from social media yet.") : null,
+    visits ? barList(top, visits, { percent: true }) : h("p", { class: "muted" }, "No visits in this period."),
+    (d.referrers || []).length ? h("details", { class: "more" }, h("summary", {}, "Websites that sent visitors"),
+      barList(d.referrers.map((r) => ({ name: r.site, value: Number(r.visits) || 0 })), visits)) : null,
+    (d.campaigns || []).length ? h("details", { class: "more" }, h("summary", {}, "Campaign links (utm_campaign)"),
+      barList(d.campaigns.map((r) => ({ name: r.campaign, value: Number(r.visits) || 0 })), visits)) : null));
+
+  // How far down the page people get.
+  const views = Number(t.pageviews) || 0;
+  if ((d.sections || []).length && views) {
+    out.push(h("section", { class: "card", "aria-labelledby": "st-parts" }, h("h2", { id: "st-parts" }, "How far people get"),
+      h("p", { class: "muted small" }, "Share of page views that reached each part of the page, top to bottom."),
+      barList(d.sections.map((x) => ({ name: partLabel(x.section), value: Math.min(Number(x.reached) || 0, views) })), views, { percent: true })));
+  }
+
+  // What gets clicked.
+  const clicks = (d.clicks || []).map((c) => ({ name: c.label, chip: CLICK_KIND[c.kind] || null, sub: c.section ? partLabel(c.section) : null, value: Number(c.clicks) || 0 }));
+  out.push(h("section", { class: "card", "aria-labelledby": "st-clicks" }, h("h2", { id: "st-clicks" }, "What people click"),
+    clicks.length ? barList(clicks, 0) : h("p", { class: "muted" }, "No clicks in this period.")));
+
+  // Forms: started, sent, and the leads that arrived.
+  const forms = d.forms || [];
+  out.push(h("section", { class: "card", "aria-labelledby": "st-forms" }, h("h2", { id: "st-forms" }, "Forms"),
+    forms.length ? h("ul", { class: "list plain" }, forms.map((f) => h("li", { class: "form-row" },
+      h("b", {}, f.form),
+      h("span", {}, `${fmtNum(f.started)} started filling it in · ${fmtNum(f.sent)} sent`, f.started ? ` (${pct(f.sent, f.started)}%)` : "")))) : h("p", { class: "muted" }, "Nobody started a form in this period."),
+    h("p", { class: "muted small" }, `${fmtNum(t.leads)} message${Number(t.leads) === 1 ? "" : "s"} arrived as leads (spam left out). `, h("a", { href: "#/leads" }, "See leads"))));
+
+  // Facebook.
+  const f = d.facebook || {};
+  out.push(h("section", { class: "card", "aria-labelledby": "st-fb" }, h("h2", { id: "st-fb" }, "Facebook"),
+    h("div", { class: "mini-tiles" },
+      h("div", {}, h("p", { class: "tile-fig" }, fmtNum(f.visits)), h("p", { class: "tile-label" }, "Visits from Facebook")),
+      h("div", {}, h("p", { class: "tile-fig" }, fmtNum(f.page_clicks)), h("p", { class: "tile-label" }, "Taps to your Facebook Page")),
+      h("div", {}, h("p", { class: "tile-fig" }, fmtNum(f.post_clicks)), h("p", { class: "tile-label" }, "Taps on your posts on the site")))));
+
+  // Devices and pages.
+  const dev = (d.devices || []).map((x) => ({ name: DEVICE[x.device] || x.device, value: Number(x.visits) || 0 }));
+  const devTotal = dev.reduce((a, b) => a + b.value, 0);
+  const pages = d.pages || [];
+  out.push(h("div", { class: "two-cards" },
+    h("section", { class: "card", "aria-labelledby": "st-dev" }, h("h2", { id: "st-dev" }, "Phones or computers"),
+      devTotal ? barList(dev, devTotal, { percent: true }) : h("p", { class: "muted" }, "No visits in this period.")),
+    pages.length > 1 ? h("section", { class: "card", "aria-labelledby": "st-pages" }, h("h2", { id: "st-pages" }, "Top pages"),
+      barList(pages.map((x) => ({ name: x.path, value: Number(x.views) || 0 })), 0)) : null));
+  out.push(note);
+  return out;
+}
+
+// Home: a small card for sites whose plan includes stats (and for Better Tym).
+function statsHomeCard() {
+  const slot = h("div", {});
+  db.rpc("stats_summary", { p_site: state.site.id, p_days: 7 }).then((d) => {
+    const t = d.totals || {};
+    const top = (d.sources || [])[0];
+    fill(slot, h("a", { class: "card stats-home", href: "#/stats?d=7" },
+      h("p", { class: "tile-label" }, "Your website, last 7 days"),
+      d.first_event ? [
+        h("p", { class: "tile-fig" }, `${fmtNum(t.visitors)} visitor${Number(t.visitors) === 1 ? "" : "s"}`),
+        delta(t.visitors, (t.prev || {}).visitors, 7),
+        h("p", { class: "muted small", style: "margin:6px 0 0" },
+          [top ? `Most came from ${top.source}` : null, `${fmtNum(t.leads)} form message${Number(t.leads) === 1 ? "" : "s"}`].filter(Boolean).join(" · ")),
+      ] : h("p", { class: "muted small" }, "Counting starts with the next visit."),
+      h("span", { class: "more-link" }, "See all stats →")));
+  }).catch(() => slot.remove());
+  return slot;
 }
 
 // ---------- requests to Better Tym ----------
@@ -2045,6 +2291,7 @@ const routes = [
   [/^#\/customer\/new$/, newCustomer],
   [/^#\/customer\/([\w-]+)$/, customer],
   [/^#\/account(?:\?facebook=([\w-]+))?$/, account],
+  [/^#\/stats(?:\?d=(\d+))?$/, statsPage],
   [/^#\/admin$/, admin],
   [/^#\/admin\/requests$/, adminRequests],
   [/^#\/admin\/activity$/, adminActivity],
@@ -2078,6 +2325,8 @@ async function route() {
   location.hash = "#/";
 }
 async function start() {
+  // This device belongs to someone with a portal login: leave it out of bettertym.com's stats.
+  try { localStorage.setItem("bt.ignore", "1"); } catch { /* storage blocked */ }
   await loadSites();
   if (!location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + "#/");
   route();
@@ -2087,7 +2336,7 @@ async function start() {
 // background, so an open portal checks again whenever it's shown, right away when a lead
 // alert arrives while it's on screen, and every few minutes while it's left open.
 // Only screens that show information are checked again, never one with typing on it.
-const LIVE = /^#\/(?:leads(?:\?f=\w+)?|lead\/[\w-]+|customers(?:\?.*)?|customer\/(?!new$)[\w-]+|account|admin(?:\/(?:requests|activity))?)?$/;
+const LIVE = /^#\/(?:leads(?:\?f=\w+)?|lead\/[\w-]+|customers(?:\?.*)?|customer\/(?!new$)[\w-]+|account|stats(?:\?d=\d+)?|admin(?:\/(?:requests|activity))?)?$/;
 let freshening = null, hiddenAt = 0, missed = false;
 function canFreshen() {
   return Boolean(session) && !typed && LIVE.test(location.hash || "#/");

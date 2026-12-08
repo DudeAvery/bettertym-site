@@ -208,7 +208,8 @@ h2{font-family:var(--display);font-weight:400;text-transform:uppercase;line-heig
   }
 
   function postCard(p, page) {
-    var card = el("article", { "class": "post" });
+    // data-fb-post: when this feed is on a site with Better Tym stats, clicks on a post are counted as post clicks.
+    var card = el("article", { "class": "post", "data-fb-post": (p.text || "Facebook post").replace(/\s+/g, " ").slice(0, 60) });
     var head = el("header", { "class": "post-head" });
     var av = outLink(page.link, "avatar", page.name + " on Facebook");
     av.appendChild(el("img", { src: page.picture || "/apple-touch-icon.png", alt: "", referrerpolicy: "no-referrer" }));
