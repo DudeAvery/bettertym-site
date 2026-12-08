@@ -56,6 +56,44 @@ type Feed = { page: { name: string; link: string; picture: string | null }; post
 // connecting a different Page shows the new one as soon as its token is read.
 const cache = new Map<string, { at: number; limit: number; body: Feed }>();
 const pageCache = new Map<string, { at: number; page: Record<string, any> }>();
+// A Page's public ID (the one in facebook.com/profile.php?id=...), looked up once a day. Facebook's
+// API hands back links built on an internal ID that the Facebook app can't open ("This isn't
+// available") and a Page link that asks visitors to log in; links built on the public ID open for everyone.
+const PUBLIC_ID_MS = 24 * 60 * 60 * 1000;
+const RETRY_ID_MS = 60 * 60 * 1000;
+const publicIds = new Map<string, { at: number; id: string | null }>();
+async function publicIdFor(pageId: string, postNum: string): Promise<string | null> {
+  const hit = publicIds.get(pageId);
+  if (hit && Date.now() - hit.at < (hit.id ? PUBLIC_ID_MS : RETRY_ID_MS)) return hit.id;
+  let id: string | null = null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 4000);
+  try {
+    // facebook.com/<page id>/posts/<post> redirects to the post's public address, which carries the public ID.
+    const r = await fetch(`https://www.facebook.com/${pageId}/posts/${postNum}`, {
+      redirect: "manual", signal: ctl.signal,
+      // A plain client name: Facebook answers browsers with the page itself, and other clients with the redirect.
+      headers: { "User-Agent": "BetterTymFeed/1.0 (+https://bettertym.com)" },
+    });
+    const m = (r.headers.get("location") ?? "").match(/^https:\/\/(?:www\.)?facebook\.com\/(\d{6,20})\/posts\//);
+    if (m && m[1] !== pageId) id = m[1];
+    await r.body?.cancel();
+  } catch { /* keep the fallback */ } finally {
+    clearTimeout(timer);
+  }
+  publicIds.set(pageId, { at: Date.now(), id });
+  return id;
+}
+const VANITY = /^https:\/\/(?:www\.)?facebook\.com\/(?!profile\.php|people\/|\d+\/|\d+$)[A-Za-z0-9.]+(\/|$)/;
+// A post's link: a vanity address (facebook.com/bettertym/posts/...) as Facebook gives it, otherwise
+// built on the public ID (or the Page's own ID, which redirects on the web).
+function postLink(p: Record<string, any>, publicId: string | null) {
+  const permalink = typeof p.permalink_url === "string" ? p.permalink_url : "";
+  if (VANITY.test(permalink)) return permalink;
+  const [pageId, num] = String(p.id ?? "").split("_");
+  if (pageId && num) return `https://www.facebook.com/${publicId ?? pageId}/posts/${num}`;
+  return permalink || `https://www.facebook.com/${p.id}`;
+}
 const tokenCache = new Map<string, { at: number; token: string | null }>();
 
 const HEADERS = {
@@ -91,7 +129,7 @@ const SKIP_TYPES = new Set(["profile_media", "cover_photo"]);
 const SKIP_STORY = /updated (their|his|her|its) (profile picture|cover photo)/i;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-function toPost(p: Record<string, any>, have: Have): Post | null {
+function toPost(p: Record<string, any>, have: Have, publicId: string | null = null): Post | null {
   const att = p.attachments?.data?.[0] ?? {};
   if (SKIP_TYPES.has(String(att.type ?? "")) || SKIP_STORY.test(String(p.story ?? ""))) return null;
   const text = String(p.message ?? att.description ?? att.title ?? "").trim();
@@ -105,7 +143,7 @@ function toPost(p: Record<string, any>, have: Have): Post | null {
     id: String(p.id),
     text: text.slice(0, 5000),
     date: String(p.created_time ?? ""),
-    link: String(p.permalink_url ?? `https://www.facebook.com/${p.id}`),
+    link: postLink(p, publicId),
     image,
     kind,
     photos: subs.length || (image ? 1 : 0),
@@ -140,13 +178,17 @@ async function load(key: string, token: string, limit: number): Promise<Feed> {
     loadPosts(key, token, limit),
   ]);
   if (!fresh) pageCache.set(key, { at: Date.now(), page });
+  const first = String(posts.data[0]?.id ?? "").split("_");
+  const pageId = first[0] || String(page.id ?? ""); // posts carry the Page ID their links are built on
+  const publicId = pageId && first[1] ? await publicIdFor(pageId, first[1]) : (publicIds.get(pageId)?.id ?? null);
+  const graphLink = typeof page.link === "string" ? page.link : "";
   return {
     page: {
       name: String(page.name ?? "Better Tym"),
-      link: String(page.link ?? `https://www.facebook.com/profile.php?id=${page.id}`),
+      link: VANITY.test(graphLink) ? graphLink : `https://www.facebook.com/profile.php?id=${publicId ?? page.id}`,
       picture: page.picture?.data?.url ?? null,
     },
-    posts: posts.data.map((p: Record<string, any>) => toPost(p, posts.have)).filter(Boolean).slice(0, limit) as Post[],
+    posts: posts.data.map((p: Record<string, any>) => toPost(p, posts.have, publicId)).filter(Boolean).slice(0, limit) as Post[],
     counts: posts.have,
     fetched_at: new Date().toISOString(),
   };
