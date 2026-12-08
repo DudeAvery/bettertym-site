@@ -8,6 +8,7 @@
 <link rel="canonical" href="https://bettertym.com/">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#FFD02E">
+<meta name="color-scheme" content="only light">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -92,19 +93,8 @@
   --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --radius:10px;
   --ease:cubic-bezier(.2,.8,.2,1);
-  color-scheme:light;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0D111B; --surface:#161C29; --ink:#EDF0F6; --muted:#A4ACBE; --line:#2B3244;
-    --cobalt:#8199FF; --on-cobalt:#0D111B; --alert:#FF7B72; --ok:#5BD08D;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#0D111B; --surface:#161C29; --ink:#EDF0F6; --muted:#A4ACBE; --line:#2B3244;
-  --cobalt:#8199FF; --on-cobalt:#0D111B; --alert:#FF7B72; --ok:#5BD08D;
-  color-scheme:dark;
+  /* One look on every device: no dark version, and "only light" asks phone browsers not to darken it themselves. */
+  color-scheme:only light;
 }
 
 *,*::before,*::after{box-sizing:border-box}
