@@ -6,6 +6,10 @@
 // addresses (sites.allowed_origins), never from search-engine bots, and at most 300 per visitor
 // per 10 minutes. The page's full referrer never leaves this function: only which site sent the
 // visit (its host) and a plain source name (Facebook, Google, Direct...).
+//
+// A page view's answer carries the site's Google Analytics Measurement ID, when the client has
+// connected one in the portal, so stats.js can ask the visitor and then load it. A device that
+// isn't counted (Better Tym's own, ?bt-ignore=1) asks for just that with { s, cfg: true }.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -16,22 +20,25 @@ const SITE_CACHE_MS = 5 * 60 * 1000;
 const LIMIT = 300;
 const WINDOW_MS = 10 * 60 * 1000;
 
-const sites = new Map<string, { at: number; id: string | null; origins: string[]; host: string }>();
+const sites = new Map<string, { at: number; id: string | null; origins: string[]; host: string; ga: string | null }>();
 const hits = new Map<string, { start: number; n: number }>();
 
 function cors(origin: string | null) {
   return origin ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "content-type", Vary: "Origin" } : {};
 }
 const done = (origin: string | null, status = 204) => new Response(null, { status, headers: cors(origin) });
+const config = (origin: string | null, ga: string | null) =>
+  new Response(JSON.stringify({ ga }), { status: 200, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 async function siteFor(slug: string) {
   const hit = sites.get(slug);
   if (hit && Date.now() - hit.at < SITE_CACHE_MS) return hit;
-  const { data } = await db.from("sites").select("id, allowed_origins, live_url").eq("slug", slug).maybeSingle();
+  const { data } = await db.from("sites").select("id, allowed_origins, live_url, google_analytics").eq("slug", slug).maybeSingle();
   const origins = ((data?.allowed_origins ?? []) as string[]).map((o) => o.trim().replace(/\/+$/, "").toLowerCase()).filter(Boolean);
   let host = "";
   try { host = new URL(data?.live_url || origins[0] || "").hostname.replace(/^www\./, ""); } catch { /* none */ }
-  const row = { at: Date.now(), id: data?.id ?? null, origins, host };
+  const ga = typeof data?.google_analytics === "string" && /^G-[A-Z0-9]{4,20}$/.test(data.google_analytics) ? data.google_analytics : null;
+  const row = { at: Date.now(), id: data?.id ?? null, origins, host, ga };
   sites.set(slug, row);
   return row;
 }
@@ -152,10 +159,11 @@ Deno.serve(async (req) => {
 
   const text = await req.text();
   if (text.length > 32_000) return done(origin, 413);
-  let body: { s?: unknown; e?: unknown };
+  let body: { s?: unknown; e?: unknown; cfg?: unknown };
   try { body = JSON.parse(text); } catch { return done(origin, 400); }
   const slug = String(body.s ?? "").toLowerCase();
-  if (!SLUG.test(slug) || !Array.isArray(body.e) || !body.e.length) return done(origin, 400);
+  const cfgOnly = body.cfg === true && !body.e;
+  if (!SLUG.test(slug) || (!cfgOnly && (!Array.isArray(body.e) || !body.e.length))) return done(origin, 400);
 
   const ua = req.headers.get("user-agent") ?? "";
   if (!ua || BOTS.test(ua)) return done(origin);
@@ -164,12 +172,15 @@ Deno.serve(async (req) => {
   // Only the site's own pages. A browser always says which site a report came from.
   const from = (origin || (() => { try { return new URL(req.headers.get("referer") ?? "").origin; } catch { return ""; } })()).toLowerCase();
   if (!site.id || !from || !site.origins.includes(from)) return done(origin);
+  if (cfgOnly) return config(origin, site.ga);
 
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "";
   const events = (body.e as Record<string, unknown>[]).slice(0, 50).map((e) => (e && typeof e === "object" ? clean(e, site.host) : null)).filter(Boolean);
   if (!events.length || limited(`${ip}|${slug}`, events.length)) return done(origin);
 
   const { error } = await db.rpc("stats_ingest", { p_site: site.id, p_ip: ip, p_ua: ua.slice(0, 300), p_events: events });
-  if (error) { console.error("stats: ingest:", error.message); return done(origin, 500); }
-  return done(origin);
+  if (error) console.error("stats: ingest:", error.message);
+  // A page view gets the Google Analytics setting back (even if saving it hiccuped).
+  if (events.some((e) => e!.k === "pageview")) return config(origin, site.ga);
+  return done(origin, error ? 500 : 204);
 });

@@ -8,7 +8,13 @@
    name a button or link with data-stat="Book a table", and mark each Facebook post with
    data-fb-post="(first words of the post)".
    Don't count your own visits: open the site once with ?bt-ignore=1 on each device
-   (?bt-ignore=0 counts them again). Signing in to the portal does this for bettertym.com. */
+   (?bt-ignore=0 counts them again). Signing in to the portal does this for bettertym.com.
+
+   Google Analytics: when the client connects it in the portal (Account → Google Analytics), the
+   page view's answer carries their Measurement ID. Visitors are asked first; Google Analytics
+   loads only after they tap OK, and the answer is remembered on that device. Put
+   <span data-bt-cookie-choices hidden> · <a href="#">Cookie choices</a></span> in the footer
+   so visitors can change their mind (it shows only when Google Analytics is on). */
 (function () {
   "use strict";
   var me = document.currentScript;
@@ -27,7 +33,77 @@
   var q = new URLSearchParams(location.search);
   if (q.get("bt-ignore") === "1") store("bt.ignore", "1");
   if (q.get("bt-ignore") === "0") store("bt.ignore", null);
-  if (store("bt.ignore") === "1") return;
+
+  // ---------- Google Analytics, only after the visitor says OK ----------
+  var ACCENT = (me && me.getAttribute("data-accent")) || "#1F44D1";
+  var gaId = null, note = null;
+  function loadGa() {
+    if (!gaId || window.gtag) return;
+    window["ga-disable-" + gaId] = false;
+    var g = document.createElement("script");
+    g.async = true; g.src = "https://www.googletagmanager.com/gtag/js?id=" + gaId;
+    document.head.appendChild(g);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag("js", new Date());
+    window.gtag("config", gaId);
+  }
+  function clearGa() {
+    if (gaId) window["ga-disable-" + gaId] = true;
+    var host = location.hostname.split(".");
+    document.cookie.split(";").forEach(function (c) {
+      var name = c.split("=")[0].trim();
+      if (!/^_ga/.test(name)) return;
+      document.cookie = name + "=; Max-Age=0; path=/";
+      for (var i = 0; i < host.length - 1; i++) document.cookie = name + "=; Max-Age=0; path=/; domain=." + host.slice(i).join(".");
+    });
+  }
+  function button(text, solid) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = text; b.setAttribute("data-stat-ignore", "");
+    b.style.cssText = "font:inherit;font-weight:700;padding:8px 18px;border-radius:999px;cursor:pointer;border:2px solid " + ACCENT + ";" +
+      (solid ? "background:" + ACCENT + ";color:#fff" : "background:transparent;color:" + ACCENT);
+    return b;
+  }
+  function ask() {
+    if (note) { note.style.display = ""; return; }
+    note = document.createElement("div");
+    note.setAttribute("role", "region"); note.setAttribute("aria-label", "Cookie choice"); note.setAttribute("data-stat-ignore", "");
+    note.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;max-width:520px;margin:0 auto;box-sizing:border-box;" +
+      "background:#fff;color:#11151F;border:1px solid #D6DBE4;border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.45;" +
+      "box-shadow:0 14px 40px -12px rgba(0,0,0,.35);text-align:left";
+    var p = document.createElement("p");
+    p.style.margin = "0";
+    p.textContent = "We use Google Analytics cookies to see how people use this site. Is that OK?";
+    var row = document.createElement("p");
+    row.style.cssText = "margin:10px 0 0;display:flex;gap:10px;flex-wrap:wrap";
+    var yes = button("OK", true), no = button("No thanks", false);
+    row.appendChild(yes); row.appendChild(no);
+    note.appendChild(p); note.appendChild(row);
+    yes.addEventListener("click", function () { store("bt.ga", "yes"); note.style.display = "none"; loadGa(); });
+    no.addEventListener("click", function () { store("bt.ga", "no"); note.style.display = "none"; clearGa(); });
+    (document.body || document.documentElement).appendChild(note);
+  }
+  function useGa(id) {
+    if (typeof id !== "string" || !/^G-[A-Z0-9]{4,20}$/.test(id)) return;
+    gaId = id;
+    var links = document.querySelectorAll("[data-bt-cookie-choices]");
+    for (var i = 0; i < links.length; i++) {
+      links[i].hidden = false;
+      links[i].addEventListener("click", function (e) { e.preventDefault(); store("bt.ga", null); ask(); });
+    }
+    var choice = store("bt.ga");
+    if (choice === "yes") loadGa(); else if (choice !== "no") ask();
+  }
+  function readConfig(r) {
+    if (r && r.status === 200) r.json().then(function (c) { if (c && c.ga) useGa(c.ga); }).catch(function () { /* no setting */ });
+  }
+
+  if (store("bt.ignore") === "1") {
+    // Not counted, but Google Analytics still asks as it would for anyone.
+    try { fetch(END, { method: "POST", body: JSON.stringify({ s: site, cfg: true }), headers: { "Content-Type": "text/plain" } }).then(readConfig, function () {}); } catch (e) { /* offline */ }
+    return;
+  }
 
   var coarse = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
   var device = !coarse ? "desktop" : Math.min(screen.width, screen.height) < 600 ? "phone" : "tablet";
@@ -63,7 +139,11 @@
     view.c = q.get("utm_campaign") || "";
   }
   add(view);
-  flush();
+  // The page view goes by fetch, so its answer (the Google Analytics setting) can be read.
+  try {
+    fetch(END, { method: "POST", keepalive: true, body: JSON.stringify({ s: site, e: queue.splice(0, 50) }), headers: { "Content-Type": "text/plain" } })
+      .then(readConfig, function () {});
+  } catch (e) { flush(); }
 
   // ---------- naming things ----------
   function clean(s) { return String(s || "").replace(/[→←↗↘]/g, "").replace(/\s+/g, " ").trim().slice(0, 80); }

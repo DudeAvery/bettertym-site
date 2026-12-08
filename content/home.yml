@@ -8,8 +8,6 @@ site:
   facebook: https://www.facebook.com/profile.php?id=61597092820543
   x: https://x.com/1BetterTym
   google: https://www.google.com/maps?cid=11186680688692384387
-  # Google Analytics 4 measurement ID (G-...), for clients who ask for it. Empty = off. Visitors are asked first.
-  google_analytics: ""
 seo:
   title: Better Tym | Web Design, Development & Management in Northeast Ohio
   description: Custom websites for businesses and nonprofits in Stark County and Northeast Ohio, with hosting, email, and your own web editor and mini CRM. Free site teardown.

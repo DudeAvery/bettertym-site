@@ -1235,7 +1235,7 @@ async function account(fbResult) {
   }
   page(h("h1", {}, "Account"), h("p", { class: "loading" }, "Loading…"));
   const [siteRow, members, reqs, fbRow] = await Promise.all([
-    db.get(`sites?select=notify_email,alert_push,reminders_on,timezone&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
+    db.get(`sites?select=notify_email,alert_push,reminders_on,timezone,google_analytics&id=eq.${s.id}`).then((r) => r[0]).catch(() => null),
     isOwner() ? db.get(`site_members?select=role&site_id=eq.${s.id}`).catch(() => []) : Promise.resolve(null),
     db.get(`requests?select=id,body,status,created_at,responded_at&site_id=eq.${s.id}&order=created_at.desc&limit=20`).catch(() => []),
     isOwner() ? db.get(`site_facebook?select=page_name,page_picture,connected_at,connected_by_email&site_id=eq.${s.id}`).then((r) => r[0] || null).catch(() => undefined) : Promise.resolve(undefined),
@@ -1274,6 +1274,7 @@ async function account(fbResult) {
           h("p", { class: "muted small" }, "Add your staff, choose what each person can do, see recent changes.")),
         h("a", { class: "btn small", href: "#/team" }, "Manage team")))] : null,
     fbRow !== undefined ? [h("h2", {}, "Facebook"), facebookCard(fbRow, reqs)] : null,
+    isOwner() && siteRow ? [h("h2", {}, "Google Analytics"), gaCard(siteRow.google_analytics || null)] : null,
     h("h2", {}, "Emails"),
     remindersCard(siteRow),
     h("h2", {}, "This device"),
@@ -1722,6 +1723,59 @@ function statsHomeCard() {
       h("span", { class: "more-link" }, "See all stats →")));
   }).catch(() => slot.remove());
   return slot;
+}
+
+// ---------- Google Analytics (the client's own; owners connect it, it's on the site in minutes) ----------
+const GA_RE = /^G-[A-Z0-9]{4,20}$/;
+function gaCard(current) {
+  const s = state.site;
+  const card = h("div", { class: "card ga-card" });
+  const save = async (id, btn) => {
+    btn.disabled = true;
+    try {
+      const v = await db.rpc("site_google_analytics", { p_site: s.id, p_id: id });
+      toast(v ? "Saved. It's on your website within a few minutes." : "Google Analytics is off.");
+      fill(card, ...view(v || null));
+    } catch (x) { btn.disabled = false; toast(x.message, true); }
+  };
+  const help = () => h("details", { class: "more" }, h("summary", {}, "Where do I find it?"),
+    h("ol", { class: "small" },
+      h("li", {}, "Open ", h("a", { href: "https://analytics.google.com/", target: "_blank", rel: "noopener" }, "Google Analytics ↗"), " and sign in."),
+      h("li", {}, "Go to Admin (the gear), then Data streams, then your website."),
+      h("li", {}, "Copy the Measurement ID. It starts with G-, like G-AB12CD34EF.")),
+    h("p", { class: "muted small" }, "No Google Analytics account yet? Create one there for free, add a web data stream for your website's address, then come back with the ID."));
+  function form(value) {
+    const input = h("input", { id: "ga-id", value: value || "", placeholder: "G-AB12CD34EF", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", inputmode: "text", maxlength: "24" });
+    const btn = h("button", { class: "btn blue small", type: "submit" }, "Save");
+    return h("form", {
+      class: "ga-form",
+      onsubmit: (e) => {
+        e.preventDefault();
+        const v = input.value.trim().toUpperCase();
+        if (!GA_RE.test(v)) { toast("That doesn't look like a Measurement ID. It starts with G-, like G-AB12CD34EF.", true); input.focus(); return; }
+        save(v, btn);
+      },
+    }, h("label", { class: "label", for: "ga-id" }, "Measurement ID"), h("div", { class: "ga-row" }, input, btn));
+  }
+  function view(id) {
+    if (!id) {
+      return [h("p", { class: "fb-title" }, "See your visitors in your own Google Analytics too"),
+        h("p", { class: "muted small" }, "Paste your Measurement ID and it's on your website within a few minutes. Visitors are asked first; Google Analytics only runs for people who tap OK."),
+        form(""), help()];
+    }
+    const change = h("button", { class: "linkbtn", type: "button" }, "Change ID");
+    change.onclick = () => fill(card, h("p", { class: "fb-title" }, "Change your Measurement ID"), form(id), help(),
+      h("p", { class: "row" }, h("button", { class: "linkbtn", type: "button", onclick: () => fill(card, ...view(id)) }, "Cancel")));
+    const off = h("button", { class: "linkbtn danger-link", type: "button" }, "Turn off");
+    off.onclick = async () => {
+      if (!(await confirmBox("Turn off Google Analytics?", "Your website stops sending visits to Google Analytics within a few minutes. What's already in Google Analytics stays there.", "Turn off", true))) return;
+      save("", off);
+    };
+    return [h("p", { class: "fb-title" }, "Connected: ", h("b", {}, id)),
+      h("p", { class: "muted small" }, "Visitors are asked first, and Google Analytics only runs for people who tap OK. Your website's footer has a Cookie choices link so they can change their mind."),
+      h("p", { class: "row fb-actions" }, h("a", { href: "https://analytics.google.com/", target: "_blank", rel: "noopener" }, "Open Google Analytics ↗"), change, off)];
+  }
+  return fill(card, ...view(current));
 }
 
 // ---------- requests to Better Tym ----------
